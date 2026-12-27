@@ -26,9 +26,27 @@ const W = 960, H = 540;              // logical resolution
 const GROUND = 430;                  // y of the floor surface
 const PX = 200;                      // player x (fixed)
 const PW = 26, PH = 26;              // player size
-const GRAVITY = 2600;
-const AIR_TIME = 0.62;               // seconds in the air for a flat jump
-const JUMP_V = GRAVITY * AIR_TIME / 2;
+// Jump physics. On level 1 a flat jump lasts AIR_TIME and peaks JUMP_H above
+// the floor. ARC_EXP controls how the jump scales with run speed:
+//   1   = the arc keeps the same height AND length on screen at every level
+//         (faster levels get a snappier jump, so obstacles keep their size and
+//         the timing gets tighter as speed rises)
+//   0   = old behaviour: same airtime at every level, so the arc gets longer
+//         with speed and fixed-size obstacles get easier
+const GRAVITY = 2600;                // level 1
+const AIR_TIME = 0.62;               // level 1 seconds in the air for a flat jump
+const JUMP_H = GRAVITY * AIR_TIME * AIR_TIME / 8;
+const ARC_EXP = 1;
+const SIM_DT = 1 / 60;                // fixed simulation step (see frame())
+// Peak height the 60 Hz simulation actually reaches on level 1 (about 118 px).
+const PEAK = JUMP_H - (4 * JUMP_H / AIR_TIME) * SIM_DT / 2;
+function jumpPhysics(spd) {
+  const t = AIR_TIME * Math.pow(BASE_SPEED / spd, ARC_EXP);
+  const gravity = 8 * JUMP_H / (t * t), half = gravity * SIM_DT / 2;
+  // Launch speed that reaches exactly PEAK with fixed-step integration, so the
+  // jump height is identical at every level (level 1 is unchanged: 806 px/s).
+  return { gravity, jumpV: half + Math.sqrt(half * half + 2 * gravity * PEAK) };
+}
 const BASE_SPEED = 340;              // px/s on level 1
 const SPEED_STEP = 0.05;             // +5% of base speed per level
 const BASE_DURATION = 20;            // seconds on level 1
@@ -400,6 +418,7 @@ document.addEventListener('webkitfullscreenchange', resize);
 // ---------- State & saved progress ----------
 let state = 'title'; // title | play | paused | complete | dead
 let level = 1, levelTime = 0, speed = levelSpeed(1), duration = levelDuration(1), stateTime = 0;
+let phys = jumpPhysics(speed);
 let mode = 'normal', sel = 0;
 const BEST_KEY = { normal: 'neonRunnerBest', norez: 'neonRunnerBestNoRez' };
 const SAVE_KEY = 'neonRunnerProgressV2';
@@ -464,7 +483,7 @@ function saveCheckpoint(nextLevel = level, nextAttempt = attempt) {
   if (mode === 'normal') saved.checkpoint = { level: nextLevel, score: bankedScore, attempt: nextAttempt };
 }
 function startLevel(n, retry = false) {
-  level = n; speed = levelSpeed(n); duration = levelDuration(n); levelTime = 0;
+  level = n; speed = levelSpeed(n); duration = levelDuration(n); levelTime = 0; phys = jumpPhysics(speed);
   obstacles = []; trail = []; particles = []; shake = 0;
   levelHazards = 0; deathReason = ''; pauseReason = '';
   spawnIn = speed * 1.4; // unchanged grace period
@@ -611,6 +630,10 @@ addEventListener('blur', () => pause('Window lost focus'));
 function spawn() {
   const x = W + 40;
   const lv = level;
+  // Lengths the jump has to cover (pits, platforms, gaps) are sized in "jump
+  // seconds": `reach` px is how far the runner travels in one level-1 second of
+  // jump time at this level's speed. With ARC_EXP = 1 that is a fixed 340 px.
+  const reach = speed * Math.pow(BASE_SPEED / speed, ARC_EXP);
   const patterns = [
     ['bar', 40], ['double', 18], ['pit', 20],
     ['plat', lv >= 2 ? 22 : 0],
@@ -625,21 +648,21 @@ function spawn() {
     obstacles.push({ type: 'bar', x, w, h });
     used = w;
   } else if (kind === 'double') {    // double barrier, clearable in one jump
-    const w = 22, h = 34 + Math.random() * 16, sep = speed * 0.17;
+    const w = 22, h = 34 + Math.random() * 16, sep = reach * 0.17;
     obstacles.push({ type: 'bar', x, w, h });
     obstacles.push({ type: 'bar', x: x + w + sep, w, h });
     used = w * 2 + sep;
   } else if (kind === 'pit') {
-    const w = speed * 0.34;
+    const w = reach * 0.34;
     obstacles.push({ type: 'gap', x, w });
     used = w;
   } else if (kind === 'plat') {      // pit with a small platform in the middle
-    const g = speed * 0.16, pw = speed * 0.26;
+    const g = reach * 0.16, pw = reach * 0.26;
     obstacles.push({ type: 'gap', x, w: g * 2 + pw });
     obstacles.push({ type: 'plat', x: x + g, w: pw, h: PLATFORM_H });
     used = g * 2 + pw;
   } else if (kind === 'spike') {     // low, wide strip of spikes on the floor
-    const w = Math.round(speed * (0.18 + Math.random() * 0.08) / 16) * 16;
+    const w = Math.round(reach * (0.18 + Math.random() * 0.08) / 16) * 16;
     obstacles.push({ type: 'spike', x, w });
     used = w;
   } else {                           // block that moves up and down
@@ -750,13 +773,13 @@ function update(dt) {
   p.buffer = Math.max(0, p.buffer - dt);
   if (p.grounded) p.coyote = 0.08; else p.coyote = Math.max(0, p.coyote - dt);
   if (p.buffer > 0 && p.coyote > 0) {
-    p.vy = -JUMP_V; p.grounded = false; p.coyote = 0; p.buffer = 0;
+    p.vy = -phys.jumpV; p.grounded = false; p.coyote = 0; p.buffer = 0;
     audio.jump(); burst(PX, p.feet, playerColor(), 6);
   }
   const prevFeet = p.feet;
   if (p.grounded && !supportAt(p.feet)) p.grounded = false;
   if (!p.grounded) {
-    p.vy += GRAVITY * dt; p.feet += p.vy * dt;
+    p.vy += phys.gravity * dt; p.feet += p.vy * dt;
     if (p.vy >= 0) {
       const top = platformUnder(prevFeet, p.feet);
       if (top !== null) { p.feet = top; p.vy = 0; p.grounded = true; burst(PX, p.feet, PURPLE, 5); }
