@@ -162,7 +162,7 @@ test('storage denial and malformed/legacy records recover without crashing', () 
   assert.equal(corrupt.g.progress.checkpoint,null); assert.equal(corrupt.g.best.normal,0);
   assert.equal(corrupt.g.progress.stats.attempts,0);
 });
-test('original difficulty and spawn geometry remain intact across 500 levels / 6000 generated patterns', () => {
+test('speed/duration formulas and spawn geometry hold across 500 levels / 6000 generated patterns', () => {
   const h = create({seed:20261227}); const seen=new Set();
   for (let n=1;n<=500;n++) {
     near(h.g.levelSpeed(n),340*(1+.05*(n-1))); assert.equal(h.g.levelDuration(n),20+n-1);
@@ -177,7 +177,7 @@ test('original difficulty and spawn geometry remain intact across 500 levels / 6
         if(o.type==='spike') assert.ok(n>=10);
         if(o.type==='mover') assert.ok(n>=25);
         if(o.type==='plat') assert.ok(n>=2);
-        if(o.type==='gap') near(o.w,speed*(obs.length===2?.58:.34));
+        if(o.type==='gap') near(o.w,340*(obs.length===2?.58:.34)); // jump lengths are fixed px now
         used=Math.max(used,o.x+o.w-1000);
       }
       const rest=(h.t.spawnIn-used)/speed, minimum=Math.max(.62,1.15-.04*n);
@@ -192,4 +192,38 @@ test('clearing a level announces newly unlocked runner colours once', () => {
   step(h, 40); h.t.press(); h.t.spawnIn = 1e15; complete(h);
   assert.equal(h.g.newColour, '', 'no repeat announcement for an already unlocked colour');
   const cyanOnly = create(); assert.equal(cyanOnly.t.COSMETICS.filter(c => c.available()).length, 1);
+});
+test('jump arc has the same height and length on screen at every level', () => {
+  const shape = lv => {
+    const h = create(); emptyRun(h, lv); h.t.press();
+    let top = 1e9, ticks = 0;
+    for (let i = 0; i < 300; i++) { step(h, 1); ticks++; top = Math.min(top, h.g.p.feet); if (h.g.p.grounded && i > 2) break; }
+    return { height: 430 - top, length: ticks / 60 * h.g.levelSpeed(lv) };
+  };
+  const base = shape(1);
+  near(base.height, 118.3, 0.1);                       // level 1 unchanged
+  for (const lv of [2, 5, 10, 25, 40, 60]) {
+    const s = shape(lv);
+    assert.ok(Math.abs(s.height - base.height) < 1.5, 'height at level ' + lv + ': ' + s.height);
+    assert.ok(Math.abs(s.length - base.length) / base.length < 0.1, 'length at level ' + lv + ': ' + s.length);
+  }
+});
+test('a fixed-size barrier gets harder to time, not easier, as levels speed up', () => {
+  const slack = lv => {
+    let ok = 0;
+    for (let lead = 0; lead < 1.2; lead += 1 / 120) {
+      const h = create(); emptyRun(h, lv); const sp = h.g.levelSpeed(lv);
+      h.t.obstacles = [{ type: 'bar', x: 213 + sp, w: 30, h: 58 }];
+      let t = 0, tapped = false, dead = false;
+      for (let i = 0; i < 240; i++) {
+        if (!tapped && t >= lead) { h.t.press(); tapped = true; }
+        step(h, 1); t += 1 / 60;
+        if (h.g.state === 'dead') { dead = true; break; }
+      }
+      if (!dead) ok++;
+    }
+    return ok / 120;
+  };
+  const s1 = slack(1), s10 = slack(10), s25 = slack(25);
+  assert.ok(s1 > s10 && s10 > s25 && s25 > 0, `slack ${s1} > ${s10} > ${s25} > 0`);
 });

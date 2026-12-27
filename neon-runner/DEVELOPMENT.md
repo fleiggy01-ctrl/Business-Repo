@@ -2,7 +2,7 @@
 
 ## Scope
 
-This branch fixes the audit's technical defects, adds responsive mobile/keyboard controls, introduces local engagement features, and adds regression tests. The user specifically requested that roadmap #3 (difficulty balancing) be left alone.
+This branch fixes the audit's technical defects, adds responsive mobile/keyboard controls, introduces local engagement features, and adds regression tests. The user specifically requested that roadmap #3 (difficulty balancing) be left alone. (Later change: jump physics now keep the arc fixed in pixels at every level, and obstacle lengths are fixed in pixels; see DESIGN.md §4 Fairness rule.)
 
 - Original speed/duration formulas, obstacle spawn weights, geometry, spacing, hazard unlock levels and random generation are retained. The existing Normal and No Rez modes and original soundtrack remain.
 - Simulation is fixed at 60 Hz, including at higher refresh rates. A frame gap longer than 0.5 s pauses instead of silently skipping game time. Swept horizontal and vertical overlap checks prevent tunnelling through barriers and moving blocks. Completion and pause freeze gameplay.

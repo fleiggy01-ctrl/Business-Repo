@@ -99,8 +99,9 @@ Level timing:
 
 ### Player physics
 - Fixed screen x (200 px), 26 x 26 px box. Only vertical position changes.
-- Gravity 2600 px/s². Jump velocity 806 px/s, derived from a fixed air time of 0.62 s (`v = g * T / 2`).
-- Jump height is about 125 px (`g * T² / 8`) and is the same at every level. Horizontal jump distance grows with speed (`0.62 * speed`).
+- The jump arc has the same shape on screen at every level: about 118 px high and 210 px long. Level 1 uses gravity 2600 px/s², a launch speed of 806 px/s and 0.62 s in the air.
+- Faster levels get a snappier jump. Airtime is `0.62 s × 340 / speed` (0.42 s at level 10, 0.28 s at level 25), and gravity rises to match (`g = 8h / T²`). The launch speed is solved for the 60 Hz fixed step so the peak stays at 118 px.
+- `ARC_EXP` in the code controls this. 1 (current) keeps the arc fixed in pixels. 0 is the old behaviour, where airtime stayed 0.62 s, so the arc grew to 461 px at level 25 and 619 px at level 40. 0.5 is a halfway option.
 - Single jump only. No double jump and no variable-height jump.
 - Input buffer (0.12 s): a tap shortly before landing still jumps.
 - Coyote time (0.08 s): a tap shortly after leaving a ledge still jumps.
@@ -110,16 +111,27 @@ Level timing:
 | Type | Behavior | Size |
 |------|----------|------|
 | Barrier | Solid wall. Touching it kills. | 22-30 px wide, 34-58 px tall |
-| Double barrier | Two 22 px barriers, 0.17 s apart, clearable in one jump | about 0.3 s of travel wide at level 1 (44 px of walls plus the gap) |
-| Pit | Gap in the floor. Dies if feet drop 28 px below the floor. | 0.34 s of travel wide |
-| Platform pit | Pit with a one-way platform in the middle, 62 px above floor. Players can land on top but pass through from the side or below. | 0.16 s gap, 0.26 s platform, 0.16 s gap (in travel time) |
-| Spike strip (level 10+) | Row of red spikes on the floor. Touching it kills. Low but wide, so it needs a well-timed jump. | 0.18-0.26 s of travel wide, 20 px tall (hitbox 12 px, 4 px inset per end) |
+| Double barrier | Two 22 px barriers, 58 px apart, clearable in one jump | 102 px wide |
+| Pit | Gap in the floor. Dies if feet drop 28 px below the floor. | 116 px wide |
+| Platform pit | Pit with a one-way platform in the middle, 62 px above floor. Players can land on top but pass through from the side or below. | 54 px gap, 88 px platform, 54 px gap |
+| Spike strip (level 10+) | Row of red spikes on the floor. Touching it kills. Low but wide, so it needs a well-timed jump. | 64-96 px wide, 20 px tall (hitbox 12 px, 4 px inset per end) |
 | Moving block (level 25+) | Orange block that moves up and down on a dashed rail. Jump over it when it is down; stay on the ground and run under it when it is up. Jumping when it is up, or not jumping when it is down, kills. | 34 x 30 px, travels 0-90 px above floor, 1.3 s cycle |
 
 Platform pits appear from level 2, spike strips from level 10, moving blocks from level 25. The level banner announces each new type on the level it first appears ("NEW: SPIKES", "NEW: MOVING BLOCKS"). A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
 
 ### Fairness rule
-Obstacle sizes that depend on horizontal distance are defined in seconds of travel (`size = speed * seconds`), not in pixels. Since the jump air time is fixed, the jump covers the same fraction of each obstacle at every level. The jump distance (0.62 s) always exceeds the widest single-jump pit (0.34 s) and double barrier (about 0.3 s).
+The jump arc and every obstacle are fixed in pixels, so each obstacle needs the same jump at every level. The jump (210 px) always covers the widest single-jump pit (116 px) and double barrier (102 px). Difficulty rises only because the run gets faster. Timing slack shrinks roughly in proportion to speed, and every obstacle stays clearable.
+
+Earlier versions sized pits and spikes by travel time but kept the airtime fixed, while barriers were fixed pixels. Barriers therefore passed under the runner faster than the jump shortened, and they got easier with level (see the table).
+
+Timing slack in seconds for a single tap, measured by brute-force search over jump times with the real game code (6 generated patterns each):
+
+| Obstacle | Old L1 | Old L10 | Old L25 | Old L40 | New L1 | New L10 | New L25 | New L40 |
+|----------|-------|--------|--------|--------|-------|--------|--------|--------|
+| Barrier | 0.36 | 0.41 | 0.44 | 0.45 | 0.36 | 0.25 | 0.16 | 0.12 |
+| Double barrier | 0.14 | 0.17 | 0.25 | 0.29 | 0.14 | 0.08 | 0.07 | 0.05 |
+| Pit | 0.33 | 0.33 | 0.33 | 0.33 | 0.33 | 0.25 | 0.18 | 0.12 |
+| Spikes | - | 0.29 | 0.34 | 0.35 | - | 0.22 | 0.16 | 0.13 |
 
 ### Spawning
 - A countdown `spawnIn` (in px of scroll) triggers the next spawn at the right edge.
