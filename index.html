@@ -7,17 +7,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#02040a">
-<title>Neon Runner</title>
+<title>Neon Skedaddle</title>
 <meta name="description" content="A fast neon side scroller. Jump the grid, don't get derezzed. Free in your browser.">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Neon Runner">
+<meta property="og:title" content="Neon Skedaddle">
 <meta property="og:description" content="A fast neon side scroller. Jump the grid, don't get derezzed.">
-<meta property="og:url" content="https://fleiggy01-ctrl.github.io/neon-runner/">
-<meta property="og:image" content="https://fleiggy01-ctrl.github.io/neon-runner/preview.png">
+<meta property="og:url" content="https://fleiggy01-ctrl.github.io/Neon-Skedaddle/">
+<meta property="og:image" content="https://fleiggy01-ctrl.github.io/Neon-Skedaddle/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -29,7 +29,7 @@
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="Neon Runner game"></canvas>
+<canvas id="c" role="img" aria-label="Neon Skedaddle game"></canvas>
 <script>
 (() => {
 'use strict';
@@ -1249,7 +1249,7 @@ function drawOverlayTall() {
   if (state === 'title') {
     const L = tallTitle();
     text('NEON', cx, L.logo, 72, CYAN, 'center', 26);
-    text('RUNNER', cx, L.logo + 62, 52, CYAN, 'center', 22);
+    text('SKEDADDLE', cx, L.logo + 62, 52, CYAN, 'center', 22);
     text('TAP A MODE TO START', cx, L.logo + 102, 18, '#fff', 'center', 0);
     if (blink()) text('CHOOSE A MODE', cx, L.btn - 16, 18, ORANGE, 'center', 10);
     drawButtons(buttons());
@@ -1305,7 +1305,7 @@ function drawOverlay() {
   const UW = ui.UW, cx = UW / 2, tall = ui.tall;
   ctx.save(); ctx.translate(0, uiTop()); ctx.scale(ui.z, ui.z);
   if (state === 'title') {
-    text('NEON RUNNER', cx, tall ? 100 : 120, tall ? 52 : 64, CYAN, 'center', 24);
+    text('NEON SKEDADDLE', cx, tall ? 100 : 120, tall ? 52 : 64, CYAN, 'center', 24);
     text('TAP / CLICK / SPACE to jump', cx, tall ? 140 : 168, tall ? 18 : 20, '#fff', 'center', 0);
     if (blink()) text('CHOOSE A MODE', cx, tall ? 172 : 200, 18, ORANGE, 'center', 10);
     drawButtons(buttons());

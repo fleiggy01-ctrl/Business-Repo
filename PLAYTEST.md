@@ -1,11 +1,11 @@
-# Neon Runner playtest guide
+# Neon Skedaddle playtest guide
 
 A 15-minute session with someone who has never played. Aim for 3 to 5 players, ideally on their own phones.
 
 ## Before you start
 - Use a fresh browser, or a private/incognito tab, so there is no saved progress.
 - Sound on, at a normal volume.
-- Send the link: https://fleiggy01-ctrl.github.io/neon-runner/
+- Send the link: https://fleiggy01-ctrl.github.io/Neon-Skedaddle/
 - Don't explain anything. If they ask how to play, say "try it and see".
 
 ## What to watch (write it down as it happens)

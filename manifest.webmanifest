@@ -1,6 +1,6 @@
 {
-  "name": "Neon Runner",
-  "short_name": "Neon Runner",
+  "name": "Neon Skedaddle",
+  "short_name": "Skedaddle",
   "description": "A fast neon side scroller. Jump the grid, don't get derezzed.",
   "start_url": "./",
   "scope": "./",

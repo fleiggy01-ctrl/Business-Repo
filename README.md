@@ -1,6 +1,6 @@
-# Neon Runner
+# Neon Skedaddle
 
-Single-file neon side scroller. Play it at https://fleiggy01-ctrl.github.io/neon-runner/ or open `index.html` in a browser; no build or external assets.
+Single-file neon side scroller. Play it at https://fleiggy01-ctrl.github.io/Neon-Skedaddle/ or open `index.html` in a browser; no build or external assets.
 
 - Tap anywhere, click, Space, Up or W to jump. Clear barriers, cross pits, land on purple platforms.
 - A new obstacle every 5 levels: purple platforms (5), spikes (10), moving blocks (15: jump when down, run under when raised), lasers (20: stay on the ground), light cycles (25: faster than they look), boost pads (30: run onto the pad to clear the tall wall, don't jump), trap floors (35: floor that drops away just before you) and chasers (40: a light cycle catching up from behind).
