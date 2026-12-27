@@ -72,6 +72,8 @@ test('390x844 touch portrait, rotate to landscape, tap to jump, fullscreen and c
   await withBrowser({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3},async p=>{
     await p.evaluate(()=>localStorage.setItem('neonRunnerProgressV2',JSON.stringify({records:{normal:{reached:6,completed:5,bestScore:0},norez:{reached:0,completed:0,bestScore:0}},stats:{attempts:1,clears:5,hazards:0,firstTry:0},cosmetic:'cyan'})));
     await p.reload(); await waitState(p,'title'); await layout(p);
+    const L=await p.evaluate(()=>window.__game.layout);
+    assert.ok(Math.abs(L.OY-(L.VH-540)/2)<=1, 'portrait game band is centred vertically');
     await tap(p,'colour'); assert.equal((await gameSnapshot(p)).cosmetic,'violet');
     await tap(p,'colour'); assert.equal((await gameSnapshot(p)).cosmetic,'amber');
     await tap(p,'colour'); assert.equal((await gameSnapshot(p)).cosmetic,'cyan','locked mint colour is skipped');
