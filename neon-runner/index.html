@@ -2,16 +2,108 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Neon Runner</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  body { display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #02040a; color: #ecf9fb; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: #02040a; }
+  #app { height: 100vh; height: 100dvh; min-height: 320px; display: flex; flex-direction: column;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); gap: 8px; }
+  .toolbar, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .toolbar { justify-content: space-between; }
+  .brand { color: #00f0ff; font-weight: 850; font-size: clamp(15px, 3.4vw, 20px); letter-spacing: .09em; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; }
+  button, select { font: inherit; font-weight: 650; color: #eafaff; background: #10232c;
+    border: 1px solid #286471; border-radius: 8px; min-height: 44px; padding: 8px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { background: #18414b; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid #ffb35d; outline-offset: 2px; }
+  #hud { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  #hud strong { color: #00f0ff; }
+  #progress { flex: 1 1 120px; min-width: 60px; height: 8px; accent-color: #00f0ff; }
+  #play-area { position: relative; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; isolation: isolate; border: 1px solid #14333b; border-radius: 10px; background: #050912; }
+  canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; max-width:100%; max-height:100%; }
+  #play-area.playing { touch-action: none; cursor: pointer; }
+  #overlay { position: absolute; inset: 0; display: flex; overflow: auto; padding: clamp(8px, 2vw, 24px);
+    background: rgba(2, 4, 10, .88); flex-direction: column; align-items: center; }
+  #overlay[hidden], [hidden] { display: none !important; }
+  #panel { width: min(100%, 620px); margin: auto; display: grid; gap: 12px; text-align: center; }
+  #panel h1, #panel h2 { font-size: clamp(22px, 5vw, 42px); line-height: 1.1; margin: 0; color: #00f0ff; }
+  #panel p { margin: 0; color: #b8cbd2; line-height: 1.4; font-size: 14px; }
+  #panel .summary { color: #fff; font-size: 16px; font-weight: 650; }
+  .menu-actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 160px),1fr)); gap: 8px; }
+  .menu-actions button { min-height: 52px; display: grid; gap: 3px; place-content: center; }
+  .menu-actions button small { font-weight: 400; font-size: 12px; }
+  .primary { background: #006674; border-color: #00e5f0; color: #fff; }
+  .danger { border-color: #ff5973; }
+  .details { border:1px solid #25414a; border-radius:8px; padding:10px; display:grid; gap:8px; text-align:left; }
+  .details label { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:14px; }
+  .details select { max-width:100%; }
+  #intro { position: absolute; top: 12%; left: 0; right: 0; text-align: center; pointer-events:none; font-weight: 850;
+    font-size: clamp(20px,4vw,36px); color: #00f0ff; text-shadow: 0 0 12px #008a93; }
+  .controls { justify-content: space-between; }
+  #jump-btn { flex:1; min-height: 48px; background: #005966; border-color: #00e5f0; touch-action: none; }
+  #status { font-size: 13px; color:#a9c6ce; min-width:0; overflow-wrap:anywhere; }
+  #status:empty { display:none; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; clip:rect(0,0,0,0); overflow:hidden; white-space:nowrap; }
+  @media (orientation:portrait) {
+    #app { gap:10px; }
+    #play-area { flex:1; }
+    .toolbar { align-items:flex-start; flex-direction:column; }
+    .actions { width:100%; }
+    .actions button { flex:1 1 auto; }
+    #hud { gap:4px 12px; }
+    #progress { flex-basis:100%; }
+    #jump-btn { min-height:64px; }
+  }
+  @media (orientation:landscape) and (max-height:480px) {
+    #app { gap:4px; padding: max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right))
+      max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left)); }
+    .toolbar button { padding: 5px 8px; }
+    #hud { font-size:12px; gap:3px 10px; }
+    #panel { gap:6px; }
+    #panel h1, #panel h2 { font-size:24px; }
+    #panel p { font-size:13px; }
+    #jump-btn { min-height:44px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<main id="app">
+  <header class="toolbar">
+    <span class="brand">NEON RUNNER</span>
+    <div class="actions" aria-label="Game controls">
+      <button id="pause-btn" type="button" disabled>Pause</button>
+      <button id="restart-btn" type="button" disabled>Restart</button>
+      <button id="home-btn" type="button" disabled>Menu</button>
+      <button id="sound-btn" type="button" aria-pressed="true">Sound on</button>
+      <button id="effects-btn" type="button" aria-pressed="false">Effects full</button>
+      <button id="fullscreen-btn" type="button" hidden>Fullscreen</button>
+    </div>
+  </header>
+  <section id="hud" aria-label="Run statistics" hidden>
+    <strong id="hud-level">Level 1</strong><span id="hud-mode"></span>
+    <span id="hud-time"></span><span id="hud-score"></span><span id="hud-attempt"></span>
+    <span id="hud-speed"></span><progress id="progress" value="0" max="1" aria-label="Level progress"></progress>
+  </section>
+  <section id="play-area" aria-label="Game area">
+    <canvas id="c" role="img" aria-label="Neon runner crossing barriers, pits and platforms"></canvas>
+    <div id="intro" aria-hidden="true" hidden></div>
+    <section id="overlay" aria-label="Game menu">
+      <div id="panel"></div>
+    </section>
+  </section>
+  <footer class="controls">
+    <button id="jump-btn" type="button" hidden>Jump · Space / tap</button>
+    <span id="status" role="status" aria-live="polite"></span>
+    <span id="announce" class="sr-only" role="status" aria-live="polite"></span>
+  </footer>
+</main>
 <script>
 (() => {
 'use strict';
@@ -38,6 +130,18 @@ const CYAN = '#00f0ff', ORANGE = '#ff8a1f', RED = '#ff2a4d', PURPLE = '#c040ff';
 
 const levelSpeed = n => BASE_SPEED * (1 + SPEED_STEP * (n - 1));
 const levelDuration = n => BASE_DURATION + DURATION_STEP * (n - 1);
+
+// Storage can be blocked, full, or contain older/malformed values. Play still works.
+const memoryStorage = new Map();
+function readStorage(key) {
+  if (memoryStorage.has(key)) return memoryStorage.get(key);
+  try { return window.localStorage.getItem(key); } catch (_) { return null; }
+}
+function writeStorage(key, value) {
+  memoryStorage.set(key, String(value));
+  try { window.localStorage.setItem(key, String(value)); return true; } catch (_) { return false; }
+}
+const nonnegativeInt = (value, fallback = 0) => Number.isSafeInteger(+value) && +value >= 0 ? +value : fallback;
 
 // ---------- Audio ----------
 // All sound is synthesized live with the Web Audio API. There are no audio
@@ -159,13 +263,13 @@ const audio = (() => {
 
   let ac = null, master, music, sfx, echo, noise, timer = null;
   let playing = false, nextTime = 0, step = 0, loop = 0;
-  let muted = localStorage.getItem('neonRunnerMuted') === '1';
+  let muted = readStorage('neonRunnerMuted') === '1';
 
   function init() {
     if (ac) return true;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
-    ac = new AC();
+    try { ac = new AC(); } catch (_) { return false; }
     const comp = ac.createDynamicsCompressor();
     comp.connect(ac.destination);
     master = ac.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(comp);
@@ -313,143 +417,326 @@ const audio = (() => {
 
   function unlock() {
     if (!init()) return;
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
   }
   function toggleMute() {
     muted = !muted;
-    localStorage.setItem('neonRunnerMuted', muted ? '1' : '0');
+    writeStorage('neonRunnerMuted', muted ? '1' : '0');
     if (ac) master.gain.setTargetAtTime(muted ? 0 : 0.8, ac.currentTime, 0.02);
   }
-  document.addEventListener('visibilitychange', () => {
-    if (!ac) return;
-    if (document.hidden) ac.suspend(); else ac.resume();
-  });
+
 
   return { songFor, unlock, startMusic, stopMusic, jump, derez, toggleMute, get muted() { return muted; } };
 })();
 
-// ---------- Canvas ----------
-const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
+// ---------- Canvas & UI ----------
+const $ = id => document.getElementById(id);
+const canvas = $('c'), ctx = canvas.getContext('2d'), playArea = $('play-area');
+const overlay = $('overlay'), panel = $('panel'), intro = $('intro');
+const pauseBtn = $('pause-btn'), restartBtn = $('restart-btn'), homeBtn = $('home-btn');
+const soundBtn = $('sound-btn'), effectsBtn = $('effects-btn'), fullscreenBtn = $('fullscreen-btn');
+const jumpBtn = $('jump-btn'), hud = $('hud'), status = $('status');
+const progressBar = $('progress'), announce = $('announce');
+const hudLevel = $('hud-level'), hudMode = $('hud-mode'), hudTime = $('hud-time');
+const hudScore = $('hud-score'), hudAttempt = $('hud-attempt'), hudSpeed = $('hud-speed');
 function resize() {
-  const s = Math.min(innerWidth / W, innerHeight / H);
-  const dpr = window.devicePixelRatio || 1;
+  const s = Math.min(playArea.clientWidth / W, playArea.clientHeight / H);
+  if (!(s > 0)) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); // cap framebuffer cost on high-DPI phones
   canvas.style.width = W * s + 'px';
   canvas.style.height = H * s + 'px';
-  canvas.width = Math.round(W * s * dpr);
-  canvas.height = Math.round(H * s * dpr);
+  canvas.width = Math.max(1, Math.round(W * s * dpr));
+  canvas.height = Math.max(1, Math.round(H * s * dpr));
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
 }
 addEventListener('resize', resize);
-resize();
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(playArea);
 
-// ---------- State ----------
-let state = 'title';                 // title | play | complete | dead
-let level = 1, levelTime = 0, speed = levelSpeed(1), duration = levelDuration(1);
-let stateTime = 0;
-// Game modes. normal: dying retries the level. norez: dying ends the run;
-// the player picks restarting No Rez from level 1 or retrying the level in Normal.
-let mode = 'normal';
-let sel = 0;                         // highlighted button on menu screens
+// ---------- State & saved progress ----------
+let state = 'title'; // title | play | paused | complete | dead
+let level = 1, levelTime = 0, speed = levelSpeed(1), duration = levelDuration(1), stateTime = 0;
+let mode = 'normal', sel = 0;
 const BEST_KEY = { normal: 'neonRunnerBest', norez: 'neonRunnerBestNoRez' };
-const best = {
-  normal: +(localStorage.getItem(BEST_KEY.normal) || 0),
-  norez: +(localStorage.getItem(BEST_KEY.norez) || 0),
-};
-let scroll = 0;
-let obstacles = [];                  // {type:'bar'|'gap'|'plat', x, w, h}
-let spawnIn = 0;                     // px until next spawn
-let trail = [];
-let particles = [];
-let shake = 0;
+const SAVE_KEY = 'neonRunnerProgressV2';
+const modes = ['normal', 'norez'];
+function readProgress() {
+  let raw;
+  try { raw = JSON.parse(readStorage(SAVE_KEY) || '{}'); } catch (_) { raw = {}; }
+  if (!raw || typeof raw !== 'object') raw = {};
+  const records = {};
+  for (const m of modes) {
+    const old = raw.records?.[m] || {};
+    records[m] = {
+      reached: Math.max(nonnegativeInt(old.reached), nonnegativeInt(readStorage(BEST_KEY[m]))),
+      completed: nonnegativeInt(old.completed),
+      bestScore: nonnegativeInt(old.bestScore),
+    };
+  }
+  const cp = raw.checkpoint;
+  const checkpoint = cp && Number.isSafeInteger(cp.level) && cp.level >= 1 &&
+    Number.isSafeInteger(cp.score) && cp.score >= 0 && Number.isSafeInteger(cp.attempt) && cp.attempt >= 0
+    ? { level: cp.level, score: cp.score, attempt: cp.attempt } : null;
+  const stats = raw.stats || {};
+  return { records, checkpoint, stats: { attempts: nonnegativeInt(stats.attempts), clears: nonnegativeInt(stats.clears),
+    hazards: nonnegativeInt(stats.hazards), firstTry: nonnegativeInt(stats.firstTry) },
+    cosmetic: typeof raw.cosmetic === 'string' ? raw.cosmetic : 'cyan' };
+}
+const saved = readProgress();
+const best = { normal: saved.records.normal.reached, norez: saved.records.norez.reached };
+const COSMETICS = [
+  { id: 'cyan', label: 'Cyan (default)', color: CYAN, available: () => true },
+  { id: 'violet', label: 'Violet · clear level 1', color: PURPLE, available: () => modes.some(m => saved.records[m].completed >= 1) },
+  { id: 'amber', label: 'Amber · clear level 5', color: ORANGE, available: () => modes.some(m => saved.records[m].completed >= 5) },
+  { id: 'mint', label: 'Mint · 100 hazards cleared', color: '#50ffa7', available: () => saved.stats.hazards >= 100 },
+];
+const ACHIEVEMENTS = [
+  { name: 'First clear', unlocked: () => saved.stats.clears >= 1 || modes.some(m => saved.records[m].completed >= 1) },
+  { name: 'First try', unlocked: () => saved.stats.firstTry >= 1 },
+  { name: 'Five levels', unlocked: () => modes.some(m => saved.records[m].completed >= 5) },
+  { name: 'Century', unlocked: () => saved.stats.hazards >= 100 },
+  { name: 'No Rez champion', unlocked: () => saved.records.norez.completed >= 10 },
+];
+const playerColor = () => (COSMETICS.find(c => c.id === saved.cosmetic && c.available()) || COSMETICS[0]).color;
+const mediaReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let reduced = readStorage('neonRunnerReduced') === null ? mediaReduced : readStorage('neonRunnerReduced') === '1';
+let saveFailed = false;
+function persist() {
+  saveFailed = !writeStorage(SAVE_KEY, JSON.stringify(saved));
+  for (const m of modes) writeStorage(BEST_KEY[m], best[m]);
+  if (saveFailed) status.textContent = 'Storage unavailable: progress is kept for this session only.';
+}
+let scroll = 0, obstacles = [], spawnIn = 0, trail = [], particles = [], shake = 0;
+let bankedScore = 0, levelHazards = 0, attempt = 0, deathReason = '', pauseReason = '';
+let last = performance.now(), accumulator = 0;
+const STEP = 1 / 60, MAX_CATCHUP = 0.5;
 const p = { feet: GROUND, vy: 0, grounded: true, coyote: 0, buffer: 0 };
-
-function startLevel(n) {
-  level = n;
-  speed = levelSpeed(n);
-  duration = levelDuration(n);
-  levelTime = 0;
-  obstacles = [];
-  trail = [];
-  spawnIn = speed * 1.4;             // grace period before first obstacle
+const score = () => bankedScore + (state === 'complete' ? 0 : levelHazards * 10);
+function saveReached() {
+  best[mode] = Math.max(best[mode], level);
+  saved.records[mode].reached = best[mode];
+}
+function saveCheckpoint(nextLevel = level, nextAttempt = attempt) {
+  if (mode === 'normal') saved.checkpoint = { level: nextLevel, score: bankedScore, attempt: nextAttempt };
+}
+function startLevel(n, retry = false) {
+  level = n; speed = levelSpeed(n); duration = levelDuration(n); levelTime = 0;
+  obstacles = []; trail = []; particles = []; shake = 0;
+  levelHazards = 0; deathReason = ''; pauseReason = '';
+  spawnIn = speed * 1.4; // unchanged grace period
   Object.assign(p, { feet: GROUND, vy: 0, grounded: true, coyote: 0, buffer: 0 });
-  state = 'play';
-  stateTime = 0;
-  audio.startMusic(n);
+  if (!retry) attempt = 0;
+  attempt++;
+  saved.stats.attempts++;
+  state = 'play'; stateTime = 0; accumulator = 0; last = performance.now();
+  saveReached(); saveCheckpoint(); persist();
+  audio.stopMusic(0.05); audio.startMusic(n);
+  syncUI(true);
 }
-
-function newRun() { startLevel(1); }
-function startMode(m) { mode = m; newRun(); }
+function startMode(m) {
+  mode = m; bankedScore = 0; startLevel(1);
+}
+function newRun() { startMode(mode); }
+function continueNormal() {
+  const cp = saved.checkpoint;
+  if (!cp) return;
+  mode = 'normal'; bankedScore = cp.score; attempt = cp.attempt;
+  startLevel(cp.level, true);
+}
 function toTitle() {
-  state = 'title'; stateTime = 0;
-  obstacles = []; trail = [];
+  state = 'title'; stateTime = 0; accumulator = 0;
+  obstacles = []; trail = []; particles = []; shake = 0;
+  Object.assign(p, { feet: GROUND, vy: 0, grounded: true, coyote: 0, buffer: 0 });
   sel = mode === 'norez' ? 1 : 0;
-  audio.stopMusic(0.3);
+  audio.stopMusic(0.2); syncUI(true);
+}
+function pause(reason = 'Paused') {
+  if (state !== 'play') return;
+  state = 'paused'; pauseReason = reason; p.buffer = 0; accumulator = 0;
+  audio.stopMusic(0.08); syncUI(true);
+}
+function resume() {
+  if (state !== 'paused' || document.hidden) return;
+  audio.unlock(); state = 'play'; accumulator = 0; last = performance.now();
+  audio.startMusic(level); syncUI(true);
+}
+function completeLevel() {
+  if (state !== 'play') return;
+  bankedScore += levelHazards * 10 + 100;
+  saved.stats.clears++; saved.stats.hazards += levelHazards;
+  if (attempt === 1) saved.stats.firstTry++;
+  const record = saved.records[mode];
+  record.completed = Math.max(record.completed, level);
+  record.bestScore = Math.max(record.bestScore, bankedScore);
+  saveReached(); saveCheckpoint(level + 1, 0); persist();
+  state = 'complete'; stateTime = 0;
+  audio.stopMusic(0.18); burst(PX, p.feet - 20, ORANGE, 40);
+  syncUI(true);
 }
 
-// ---------- Menus ----------
-// Buttons for the current screen, or null when the screen has none.
+// ---------- Menus & input ----------
+function action(label, sub, act, style = '') { return { label, sub, act, style }; }
 function buttons() {
-  const bw = 300, bh = 112, gap = 40, x0 = W / 2 - bw - gap / 2, x1 = W / 2 + gap / 2;
-  if (state === 'title') return [
-    { x: x0, y: 214, w: bw, h: bh, color: CYAN, label: 'NORMAL', sub: 'Derezzed: retry the level',
-      info: 'Best level: ' + best.normal, act: () => startMode('normal') },
-    { x: x1, y: 214, w: bw, h: bh, color: RED, label: 'NO REZ', sub: 'Derezzed: the run is over',
-      info: 'Best level: ' + best.norez, act: () => startMode('norez') },
-  ];
+  if (state === 'title') {
+    const bs = [
+      action(saved.checkpoint ? 'New Normal' : 'Normal', saved.checkpoint ? 'Starts over; replaces checkpoint' : 'Retry each level', () => startMode('normal'), 'primary'),
+      action('No Rez', 'One life per run', () => startMode('norez'), 'danger'),
+    ];
+    if (saved.checkpoint) bs.push(action('Continue Normal', 'Level ' + saved.checkpoint.level + ' · ' + saved.checkpoint.score + ' points', continueNormal));
+    return bs;
+  }
   if (state === 'dead' && mode === 'norez') return [
-    { x: x0, y: 236, w: bw, h: bh, color: RED, label: 'RESTART', sub: 'No Rez from level 1',
-      info: 'Best No Rez level: ' + best.norez, act: () => startMode('norez') },
-    { x: x1, y: 236, w: bw, h: bh, color: CYAN, label: 'PLAY NORMAL', sub: 'Retry level ' + level + ' in Normal',
-      info: 'Dying retries the level', act: () => { mode = 'normal'; startLevel(level); } },
+    action('Restart No Rez', 'From level 1', () => startMode('norez'), 'danger'),
+    action('Play Normal', 'Level ' + level + ' · replaces Normal checkpoint', () => { mode = 'normal'; bankedScore = 0; startLevel(level); }, 'primary'),
   ];
+  if (state === 'dead') return [action('Retry level ' + level, 'Keep your run', () => startLevel(level, true), 'primary')];
+  if (state === 'complete') return [action('Next level', 'Level ' + (level + 1), () => startLevel(level + 1), 'primary')];
+  if (state === 'paused') return [action('Resume', 'Continue from here', resume, 'primary')];
   return null;
 }
-// Small MENU button on the Normal death screen (touch devices have no Esc key).
-const MENU_BTN = { x: W / 2 - 70, y: 350, w: 140, h: 40 };
-const showMenuBtn = () => state === 'dead' && mode === 'normal';
-const menuReady = () => state === 'title' || stateTime > 0.5;   // avoid accidental double taps
-
-// ---------- Input ----------
+function menuReady() { return state === 'title' || state === 'paused' || stateTime >= (state === 'complete' ? 0.6 : 0.5); }
+function activate(b) { if (b && menuReady()) { audio.unlock(); b.act(); } }
 function press() {
-  audio.unlock();
-  const bs = buttons();
-  if (bs) { if (menuReady()) bs[sel].act(); return; }
-  if (state === 'complete') { if (stateTime > 0.6) startLevel(level + 1); return; }
-  if (state === 'dead') { if (stateTime > 0.5) startLevel(level); return; }
-  p.buffer = 0.12;
+  if (state === 'play') { audio.unlock(); p.buffer = 0.12; return; }
+  activate(buttons()?.[sel] || buttons()?.[0]);
 }
+function appendText(parent, tag, text, className) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  parent.append(el); return el;
+}
+function renderMenu() {
+  panel.replaceChildren();
+  const bs = buttons();
+  overlay.hidden = !bs; if (!bs) return;
+  sel = Math.min(sel, bs.length - 1);
+  const heading = appendText(panel, state === 'title' ? 'h1' : 'h2',
+    state === 'title' ? 'Choose your run' : state === 'dead' ? 'Derezzed' : state === 'complete' ? 'Level ' + level + ' complete' : 'Paused');
+  heading.tabIndex = -1;
+  if (state === 'title') {
+    appendText(panel, 'p', 'Jump over barriers, cross pits and land on platforms. Every level is one second longer and faster.');
+  } else if (state === 'paused') {
+    appendText(panel, 'p', pauseReason + '. Your run is frozen until you resume.');
+  } else {
+    appendText(panel, 'p', state === 'dead' ? deathReason + ' · Reached level ' + level : 'Level cleared · Next: ' + levelDuration(level + 1) + ' seconds',
+      'summary');
+    appendText(panel, 'p', score() + ' points · ' + levelHazards + ' hazards cleared · Attempt ' + attempt);
+  }
+  const list = appendText(panel, 'div', '', 'menu-actions');
+  bs.forEach((b, i) => {
+    const button = appendText(list, 'button', '', b.style); button.type = 'button';
+    appendText(button, 'span', b.label); appendText(button, 'small', b.sub);
+    button.addEventListener('click', () => { sel = i; activate(b); });
+    button.disabled = !menuReady();
+  });
+  if (state === 'title') {
+    const detail = appendText(panel, 'div', '', 'details');
+    appendText(detail, 'p', 'Normal · Best level ' + best.normal + ' · Best score ' + saved.records.normal.bestScore);
+    appendText(detail, 'p', 'No Rez · Best level ' + best.norez + ' · Best score ' + saved.records.norez.bestScore);
+    appendText(detail, 'p', 'Achievements: ' + ACHIEVEMENTS.filter(a => a.unlocked()).length + '/' + ACHIEVEMENTS.length +
+      ' · ' + saved.stats.clears + ' level clears · ' + saved.stats.attempts + ' attempts');
+    appendText(detail, 'p', ACHIEVEMENTS.map(a => (a.unlocked() ? '✓ ' : '○ ') + a.name).join('   '));
+    const label = appendText(detail, 'label', 'Runner colour');
+    const select = document.createElement('select'); select.setAttribute('aria-label', 'Runner colour');
+    for (const c of COSMETICS) {
+      const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.label;
+      opt.disabled = !c.available(); select.append(opt);
+    }
+    select.value = COSMETICS.some(c => c.id === saved.cosmetic && c.available()) ? saved.cosmetic : 'cyan';
+    select.addEventListener('change', () => {
+      if (COSMETICS.some(c => c.id === select.value && c.available())) { saved.cosmetic = select.value; persist(); }
+    });
+    label.append(select);
+    appendText(panel, 'p', '10 points per hazard + 100 per level. Points are saved when a level is cleared.');
+    appendText(panel, 'p', 'Space / ↑ / W to jump · 1 or 2 to select a mode · P to pause · Esc to menu');
+  }
+  heading.focus?.({preventScroll:true});
+}
+function setText(el, value) { if (el.textContent !== value) el.textContent = value; }
+function setHidden(el, value) { if (el.hidden !== value) el.hidden = value; }
+let menuWasReady = false, lastMuted, lastReduced;
+function syncUI(render = false) {
+  const playing = state === 'play', paused = state === 'paused';
+  if (render) { renderMenu(); menuWasReady = menuReady(); }
+  if (menuReady() !== menuWasReady) {
+    menuWasReady = menuReady();
+    panel.querySelectorAll('.menu-actions button').forEach(b => { b.disabled = !menuWasReady; });
+  }
+  setHidden(overlay, playing);
+  setHidden(hud, state === 'title'); setHidden(jumpBtn, !playing);
+  if (render) {
+    playArea.classList.toggle('playing', playing);
+    if (playing) jumpBtn.focus?.({preventScroll:true});
+    setText(announce, playing ? 'Level ' + level + ', attempt ' + attempt :
+      state === 'complete' ? 'Level ' + level + ' complete. ' + bankedScore + ' points.' :
+      state === 'dead' ? 'Derezzed. ' + deathReason : paused ? 'Paused. ' + pauseReason : 'Mode menu');
+  }
+  pauseBtn.disabled = !(playing || paused); setText(pauseBtn, paused ? 'Resume' : 'Pause');
+  restartBtn.disabled = state === 'title'; homeBtn.disabled = state === 'title';
+  setText(soundBtn, audio.muted ? 'Sound off' : 'Sound on');
+  setText(effectsBtn, reduced ? 'Effects low' : 'Effects full');
+  if (render || lastMuted !== audio.muted) { soundBtn.setAttribute('aria-pressed', String(!audio.muted)); lastMuted = audio.muted; }
+  if (render || lastReduced !== reduced) { effectsBtn.setAttribute('aria-pressed', String(reduced)); lastReduced = reduced; }
+  if (!hud.hidden) {
+    setText(hudLevel, 'Level ' + level); setText(hudMode, mode === 'normal' ? 'Normal' : 'No Rez');
+    setText(hudTime, Math.max(0, duration - levelTime).toFixed(1) + 's');
+    setText(hudScore, score() + ' pts'); setText(hudAttempt, 'Attempt ' + attempt);
+    setText(hudSpeed, Math.round(speed / BASE_SPEED * 100) + '% speed');
+    progressBar.value = Math.min(1, levelTime / duration);
+  }
+  setHidden(intro, !playing || stateTime >= 1.8);
+  if (!intro.hidden) setText(intro, 'LEVEL ' + level +
+    (level === SPIKES_FROM ? ' · New: spikes' : level === MOVERS_FROM ? ' · New: moving blocks' : ''));
+  if (render) resize();
+}
+function updateSound() { audio.unlock(); audio.toggleMute(); syncUI(); }
+soundBtn.addEventListener('click', updateSound);
+effectsBtn.addEventListener('click', () => {
+  reduced = !reduced; writeStorage('neonRunnerReduced', reduced ? '1' : '0');
+  if (reduced) { particles = []; shake = 0; }
+  syncUI();
+});
+pauseBtn.addEventListener('click', () => state === 'paused' ? resume() : pause());
+restartBtn.addEventListener('click', () => { audio.unlock(); newRun(); });
+homeBtn.addEventListener('click', toTitle);
+fullscreenBtn.hidden = !document.fullscreenEnabled || typeof $('app').requestFullscreen !== 'function';
+fullscreenBtn.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('app').requestFullscreen();
+  } catch (_) { status.textContent = 'Fullscreen is unavailable in this browser. Rotate to landscape for a wider display.'; }
+});
+document.addEventListener('fullscreenchange', () => {
+  fullscreenBtn.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; resize();
+});
+function inputJump(e) {
+  if (state !== 'play' || e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault(); press();
+}
+playArea.addEventListener('pointerdown', inputJump);
+jumpBtn.addEventListener('pointerdown', inputJump);
+jumpBtn.addEventListener('click', e => { if (e.detail === 0 && state === 'play') press(); }); // keyboard / assistive activation
 addEventListener('keydown', e => {
-  if (e.repeat) return;
+  if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+  const interactive = e.target?.closest?.('button, select, input, textarea, a');
+  if (interactive?.tagName === 'SELECT') return;
+  if (e.code === 'Escape' && state !== 'title') { e.preventDefault(); toTitle(); return; }
+  if (e.code === 'KeyP') { if (state === 'paused') resume(); else pause(); return; }
+  if (e.code === 'KeyM') { updateSound(); return; }
+  if (e.code === 'KeyR' && state !== 'title') { audio.unlock(); newRun(); return; }
   const bs = buttons();
-  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || (bs && e.code === 'Enter')) { e.preventDefault(); press(); }
-  else if (bs && (e.code === 'ArrowLeft' || e.code === 'KeyA')) sel = 0;
-  else if (bs && (e.code === 'ArrowRight' || e.code === 'KeyD')) sel = 1;
-  else if (bs && (e.code === 'Digit1' || e.code === 'Digit2')) { sel = e.code === 'Digit1' ? 0 : 1; press(); }
-  else if (e.code === 'KeyR' && state !== 'title') { audio.unlock(); newRun(); }
-  else if (e.code === 'Escape' && state !== 'title') toTitle();
-  else if (e.code === 'KeyM') { audio.unlock(); audio.toggleMute(); }
-});
-const MUTE_BOX = { x: W - 56, y: H - 46, w: 44, h: 36 };
-canvas.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  const rect = canvas.getBoundingClientRect();
-  const lx = (e.clientX - rect.left) / rect.width * W, ly = (e.clientY - rect.top) / rect.height * H;
-  const m = MUTE_BOX;
-  if (lx >= m.x && lx <= m.x + m.w && ly >= m.y && ly <= m.y + m.h) { audio.unlock(); audio.toggleMute(); return; }
-  const bs = buttons();
-  if (bs) {                          // on menu screens only the buttons respond
-    const i = bs.findIndex(b => lx >= b.x && lx <= b.x + b.w && ly >= b.y && ly <= b.y + b.h);
-    if (i >= 0) { sel = i; press(); }
-    return;
+  if (bs && (e.code === 'Digit1' || e.code === 'Digit2')) { sel = e.code === 'Digit1' ? 0 : 1; activate(bs[sel]); return; }
+  if (bs && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD')) {
+    e.preventDefault(); sel = (sel + (e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : 1) + bs.length) % bs.length;
+    panel.querySelectorAll('.menu-actions button')[sel]?.focus(); return;
   }
-  const mb = MENU_BTN;
-  if (showMenuBtn() && lx >= mb.x && lx <= mb.x + mb.w && ly >= mb.y && ly <= mb.y + mb.h) {
-    if (stateTime > 0.5) toTitle();
-    return;
+  if ((e.code === 'Space' || e.code === 'Enter') && interactive && !(interactive === jumpBtn && e.code === 'Space')) return; // native buttons activate once
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || (bs && e.code === 'Enter')) {
+    e.preventDefault(); press();
   }
-  press();
 });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause('Game hidden'); });
+addEventListener('blur', () => pause('Window lost focus'));
 
 // ---------- Obstacle generation ----------
 function spawn() {
@@ -500,13 +787,20 @@ function spawn() {
   spawnIn = used + speed * rest;
 }
 
-// ---------- Helpers ----------
-const overGap = cx => obstacles.some(o => o.type === 'gap' && cx > o.x && cx < o.x + o.w);
+// ---------- Geometry & fixed-step physics ----------
+const overGap = (cx, fraction = 1) => obstacles.some(o => {
+  const x = (o.prevX ?? o.x) + (o.x - (o.prevX ?? o.x)) * fraction;
+  return o.type === 'gap' && cx > x && cx < x + o.w;
+});
 function platformUnder(prevFeet, feet) {
+  if (feet < prevFeet) return null;
   for (const o of obstacles) {
     if (o.type !== 'plat') continue;
     const top = GROUND - o.h;
-    if (PX + PW / 2 > o.x && PX - PW / 2 < o.x + o.w && prevFeet <= top + 1 && feet >= top) return top;
+    if (prevFeet > top + 1 || feet < top) continue;
+    const fraction = feet === prevFeet ? 1 : Math.max(0, Math.min(1, (top - prevFeet) / (feet - prevFeet)));
+    const x = (o.prevX ?? o.x) + (o.x - (o.prevX ?? o.x)) * fraction;
+    if (PX + PW / 2 > x && PX - PW / 2 < x + o.w) return top;
   }
   return null;
 }
@@ -516,98 +810,115 @@ function supportAt(feet) {
   }
   return Math.abs(feet - GROUND) < 1 && !overGap(PX);
 }
-function moverBottom(o) {            // y of a moving block's underside
+function moverBottom(o) {
   const off = MOVER_AMP * (1 - Math.cos(2 * Math.PI * (o.age - o.arrive) / MOVER_PERIOD + o.phase)) / 2;
   return GROUND - off;
 }
+// Intersect the time intervals where each overlap inequality is strictly positive.
+// All endpoints are relative movement over one fixed step; touching alone is safe.
+function overlapDuringStep(inequalities) {
+  let lo = 0, hi = 1;
+  for (const [a, b] of inequalities) {
+    if (a <= 0 && b <= 0) return false;
+    if (a > 0 && b > 0) continue;
+    const crossing = -a / (b - a);
+    if (a <= 0) lo = Math.max(lo, crossing);
+    else hi = Math.min(hi, crossing);
+    if (lo >= hi) return false;
+  }
+  return lo < hi;
+}
+function sweptHit(o, prevFeet, feet) {
+  if (!['bar', 'spike', 'mover'].includes(o.type)) return false;
+  const l = PX - PW / 2 + 3, r = PX + PW / 2 - 3;
+  const oldX = o.prevX ?? o.x, inset = o.type === 'spike' ? 4 : 0;
+  const horizontal = [[r - oldX - inset, r - o.x - inset],
+    [oldX + o.w - inset - l, o.x + o.w - inset - l]];
+  if (o.type === 'mover') {
+    const mb = moverBottom(o), prevBottom = o.prevBottom ?? mb;
+    return overlapDuringStep([...horizontal, [prevFeet - (prevBottom - o.h), feet - (mb - o.h)],
+      [prevBottom - (prevFeet - PH + 3), mb - (feet - PH + 3)]]);
+  }
+  const top = GROUND - (o.type === 'spike' ? 12 : o.h);
+  return overlapDuringStep([...horizontal, [prevFeet - top, feet - top]]);
+}
 function burst(x, y, color, n) {
+  if (reduced) return;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 380;
     particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 100, life: 0.5 + Math.random() * 0.6, color });
   }
 }
-function die() {
-  state = 'dead'; stateTime = 0; shake = 0.4;
-  audio.stopMusic(0.15);
-  audio.derez();
-  burst(PX, p.feet - PH / 2, CYAN, 70);
-  burst(PX, p.feet - PH / 2, '#ffffff', 20);
-  if (level > best[mode]) { best[mode] = level; localStorage.setItem(BEST_KEY[mode], best[mode]); }
-  sel = 0;
+function die(reason = 'Collision') {
+  if (state !== 'play') return;
+  state = 'dead'; stateTime = 0; shake = reduced ? 0 : 0.4; deathReason = reason; sel = 0;
+  audio.stopMusic(0.15); audio.derez();
+  burst(PX, p.feet - PH / 2, playerColor(), 70); burst(PX, p.feet - PH / 2, '#ffffff', 20);
+  saveReached(); persist(); syncUI(true);
 }
-
-// ---------- Update ----------
 function update(dt) {
+  if (state === 'paused') return;
   stateTime += dt;
   shake = Math.max(0, shake - dt);
   for (const q of particles) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 900 * dt; q.life -= dt; }
   particles = particles.filter(q => q.life > 0);
-
-  if (state === 'title' || state === 'dead') {
-    if (state === 'title') scroll += 200 * dt;
-    return;
+  if (state !== 'play') {
+    if (state === 'title' && !reduced) scroll += 200 * dt;
+    return; // completed and dead runs never continue moving or falling
   }
-
   scroll += speed * dt;
   const dx = speed * dt;
-  for (const o of obstacles) { o.x -= dx; if (o.type === 'mover') o.age += dt; }
-  obstacles = obstacles.filter(o => o.x + o.w > -50);
-
-  if (state === 'play') {
-    levelTime += dt;
-    if (levelTime < duration - 2.5) {
-      spawnIn -= dx;
-      if (spawnIn <= 0) spawn();
-    }
+  for (const o of obstacles) {
+    o.prevX = o.x; o.x -= dx;
+    if (o.type === 'mover') { o.prevBottom = moverBottom(o); o.age += dt; }
   }
-
-  // jump handling (input buffer + coyote time)
+  levelTime = Math.min(duration, levelTime + dt);
+  // Preserve the original speed, duration, spawn cut-off, weights and spacing.
+  if (levelTime < duration - 2.5) {
+    spawnIn -= dx;
+    if (spawnIn <= 0) spawn();
+  }
   p.buffer = Math.max(0, p.buffer - dt);
   if (p.grounded) p.coyote = 0.08; else p.coyote = Math.max(0, p.coyote - dt);
   if (p.buffer > 0 && p.coyote > 0) {
     p.vy = -JUMP_V; p.grounded = false; p.coyote = 0; p.buffer = 0;
-    audio.jump();
-    burst(PX, p.feet, CYAN, 6);
+    audio.jump(); burst(PX, p.feet, playerColor(), 6);
   }
-
-  // physics
+  const prevFeet = p.feet;
   if (p.grounded && !supportAt(p.feet)) p.grounded = false;
   if (!p.grounded) {
-    const prev = p.feet;
-    p.vy += GRAVITY * dt;
-    p.feet += p.vy * dt;
+    p.vy += GRAVITY * dt; p.feet += p.vy * dt;
     if (p.vy >= 0) {
-      const top = platformUnder(prev, p.feet);
+      const top = platformUnder(prevFeet, p.feet);
       if (top !== null) { p.feet = top; p.vy = 0; p.grounded = true; burst(PX, p.feet, PURPLE, 5); }
-      else if (!overGap(PX) && prev <= GROUND + 1 && p.feet >= GROUND) {
-        p.feet = GROUND; p.vy = 0; p.grounded = true; burst(PX, p.feet, CYAN, 5);
+      else if (prevFeet <= GROUND + 1 && p.feet >= GROUND) {
+        const fraction = p.feet === prevFeet ? 1 : Math.max(0, Math.min(1, (GROUND - prevFeet) / (p.feet - prevFeet)));
+        if (!overGap(PX, fraction) && !overGap(PX)) {
+          p.feet = GROUND; p.vy = 0; p.grounded = true; burst(PX, p.feet, playerColor(), 5);
+        }
       }
     }
-    if (p.feet > GROUND + 28 && state === 'play') { die(); return; }
+    if (p.feet > GROUND + 28) { die('Missed the floor'); return; }
   }
-
-  // trail
   for (const t of trail) t.x -= dx;
-  trail.push({ x: PX - PW / 2, y: p.feet - PH / 2 });
+  if (!reduced) trail.push({ x: PX - PW / 2, y: p.feet - PH / 2 });
   trail = trail.filter(t => t.x > -10);
-
-  // barrier collisions
-  if (state === 'play') {
-    const l = PX - PW / 2 + 3, r = PX + PW / 2 - 3, t = p.feet - PH + 3, b = p.feet;
-    for (const o of obstacles) {
-      if (r <= o.x || l >= o.x + o.w) continue;
-      let hit = false;
-      if (o.type === 'bar') hit = b > GROUND - o.h;
-      else if (o.type === 'spike') hit = r > o.x + 4 && l < o.x + o.w - 4 && b > GROUND - 12;
-      else if (o.type === 'mover') { const mb = moverBottom(o); hit = b > mb - o.h && t < mb; }
-      if (hit) { die(); return; }
+  // Sweep before removing offscreen obstacles, including a thin barrier that
+  // crossed the entire player between ticks. Platforms remain one-way.
+  for (const o of obstacles) {
+    if (sweptHit(o, prevFeet, p.feet)) {
+      die(o.type === 'spike' ? 'Hit spikes' : o.type === 'mover' ? 'Hit a moving block' : 'Hit a barrier'); return;
     }
-    if (levelTime >= duration) { state = 'complete'; stateTime = 0; burst(PX, p.feet - 20, ORANGE, 40); }
   }
+  for (const o of obstacles) {
+    if (o.type !== 'plat' && !o.scored && o.x + o.w < PX - PW / 2) { o.scored = true; levelHazards++; }
+  }
+  obstacles = obstacles.filter(o => o.x + o.w > -50);
+  if (levelTime + 1e-9 >= duration) { levelTime = duration; completeLevel(); }
 }
 
 // ---------- Drawing ----------
-function glow(color, blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
+function glow(color, blur) { ctx.shadowColor = color; ctx.shadowBlur = reduced ? 0 : blur; }
 function noGlow() { ctx.shadowBlur = 0; }
 
 function drawBackground() {
@@ -711,8 +1022,8 @@ function drawObstacles() {
 function drawPlayer() {
   // light ribbon trail
   if (trail.length > 1 && state !== 'dead') {
-    glow(CYAN, 12);
-    ctx.strokeStyle = 'rgba(0,240,255,0.55)'; ctx.lineWidth = 4;
+    glow(playerColor(), 12);
+    ctx.strokeStyle = playerColor() + '8c'; ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(trail[0].x, trail[0].y);
     for (const t of trail) ctx.lineTo(t.x, t.y);
@@ -721,10 +1032,10 @@ function drawPlayer() {
   }
   if (state === 'dead') return;
   const x = PX - PW / 2, y = p.feet - PH;
-  glow(CYAN, 20);
+  glow(playerColor(), 20);
   ctx.fillStyle = '#031418';
   ctx.fillRect(x, y, PW, PH);
-  ctx.strokeStyle = CYAN; ctx.lineWidth = 3;
+  ctx.strokeStyle = playerColor(); ctx.lineWidth = 3;
   ctx.strokeRect(x, y, PW, PH);
   ctx.fillStyle = '#fff';
   ctx.fillRect(x + PW - 9, y + 7, 6, 4);   // visor, shows facing direction
@@ -740,137 +1051,39 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
-function text(str, x, y, size, color, align = 'center', blur = 12) {
-  ctx.font = `700 ${size}px "Courier New", monospace`;
-  ctx.textAlign = align;
-  glow(color, blur);
-  ctx.fillStyle = color;
-  ctx.fillText(str, x, y);
-  noGlow();
-}
-
-function drawHUD() {
-  text('LEVEL ' + level, 24, 38, 22, CYAN, 'left');
-  const remain = Math.max(0, duration - levelTime);
-  text(remain.toFixed(1) + 's', W - 24, 38, 22, CYAN, 'right');
-  // progress bar
-  const bx = 24, by = 52, bw = W - 48, bh = 6, f = Math.min(1, levelTime / duration);
-  ctx.strokeStyle = 'rgba(0,240,255,0.4)'; ctx.lineWidth = 1;
-  ctx.strokeRect(bx, by, bw, bh);
-  glow(CYAN, 10); ctx.fillStyle = CYAN;
-  ctx.fillRect(bx, by, bw * f, bh);
-  noGlow();
-  text('SPEED ' + Math.round(speed / BASE_SPEED * 100) + '%   BEST LVL ' + best[mode], W / 2, 38, 14, 'rgba(0,240,255,0.7)', 'center', 0);
-  text(mode === 'norez' ? 'NO REZ' : 'NORMAL', 24, 80, 14, mode === 'norez' ? RED : 'rgba(0,240,255,0.7)', 'left', mode === 'norez' ? 8 : 0);
-}
-
-function drawMuteIcon() {
-  const m = MUTE_BOX, cx = m.x + 14, cy = m.y + m.h / 2;
-  const c = audio.muted ? 'rgba(0,240,255,0.35)' : 'rgba(0,240,255,0.85)';
-  ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2;
-  ctx.beginPath();                                 // speaker
-  ctx.moveTo(cx - 8, cy - 4); ctx.lineTo(cx - 3, cy - 4); ctx.lineTo(cx + 3, cy - 10);
-  ctx.lineTo(cx + 3, cy + 10); ctx.lineTo(cx - 3, cy + 4); ctx.lineTo(cx - 8, cy + 4);
-  ctx.closePath(); ctx.fill();
-  ctx.beginPath();
-  if (audio.muted) {                               // X
-    ctx.moveTo(cx + 9, cy - 6); ctx.lineTo(cx + 21, cy + 6);
-    ctx.moveTo(cx + 21, cy - 6); ctx.lineTo(cx + 9, cy + 6);
-  } else {                                         // sound waves
-    ctx.arc(cx + 4, cy, 8, -0.8, 0.8);
-    ctx.moveTo(cx + 4 + 14 * Math.cos(-0.8), cy + 14 * Math.sin(-0.8));
-    ctx.arc(cx + 4, cy, 14, -0.8, 0.8);
-  }
-  ctx.stroke();
-}
-
-function drawButtons(bs) {
-  const ready = menuReady();
-  bs.forEach((b, i) => {
-    const on = i === sel;
-    ctx.globalAlpha = ready ? 1 : 0.4;
-    glow(b.color, on ? 22 : 0);
-    ctx.fillStyle = on ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.5)';
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-    ctx.strokeStyle = b.color; ctx.lineWidth = on ? 3 : 1.5;
-    ctx.strokeRect(b.x, b.y, b.w, b.h);
-    noGlow();
-    text(b.label, b.x + b.w / 2, b.y + 44, 30, b.color, 'center', on ? 14 : 0);
-    text(b.sub, b.x + b.w / 2, b.y + 74, 15, '#fff', 'center', 0);
-    text(b.info, b.x + b.w / 2, b.y + 97, 13, 'rgba(255,255,255,0.55)', 'center', 0);
-  });
-  ctx.globalAlpha = 1;
-}
-
 function draw() {
-  drawScene();
-  drawMuteIcon();
-}
-
-function drawScene() {
   ctx.save();
-  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 30, (Math.random() - 0.5) * shake * 30);
-  drawBackground();
-  drawFloor();
-  drawObstacles();
-  drawPlayer();
-  drawParticles();
+  if (!reduced && shake > 0) ctx.translate((Math.random() - 0.5) * shake * 30, (Math.random() - 0.5) * shake * 30);
+  drawBackground(); drawFloor(); drawObstacles(); drawPlayer(); drawParticles();
   ctx.restore();
-
-  if (state === 'title') {
-    text('NEON RUNNER', W / 2, 120, 64, CYAN, 'center', 24);
-    text('TAP / CLICK / SPACE to jump', W / 2, 168, 20, '#fff', 'center', 0);
-    if (Math.floor(performance.now() / 500) % 2) text('CHOOSE A MODE', W / 2, 200, 18, ORANGE, 'center', 10);
-    drawButtons(buttons());
-    text('Clear barriers, cross pits, land on purple platforms. Each level is 1s longer and a bit faster.', W / 2, 372, 14, 'rgba(255,255,255,0.7)', 'center', 0);
-    text('Keys: ← → then Space, or 1 / 2.   Esc returns here.   M toggles sound.', W / 2, 396, 13, 'rgba(255,255,255,0.5)', 'center', 0);
-    return;
-  }
-  drawHUD();
-  if (state === 'play' && stateTime < 1.8) {
-    ctx.globalAlpha = Math.min(1, (1.8 - stateTime) * 2);
-    text('LEVEL ' + level, W / 2, 170, 54, CYAN, 'center', 22);
-    text(duration + ' SECONDS', W / 2, 205, 20, '#fff', 'center', 0);
-    if (level === SPIKES_FROM) text('NEW: SPIKES', W / 2, 240, 22, RED, 'center', 12);
-    if (level === MOVERS_FROM) text('NEW: MOVING BLOCKS', W / 2, 240, 22, ORANGE, 'center', 12);
-    ctx.globalAlpha = 1;
-  }
-  if (state === 'complete') {
-    text('LEVEL ' + level + ' COMPLETE', W / 2, 190, 48, CYAN, 'center', 22);
-    text('Next: ' + levelDuration(level + 1) + 's at ' + Math.round(levelSpeed(level + 1) / BASE_SPEED * 100) + '% speed', W / 2, 228, 18, '#fff', 'center', 0);
-    if (stateTime > 0.6 && Math.floor(performance.now() / 500) % 2) text('TAP TO CONTINUE', W / 2, 290, 24, ORANGE);
-  }
-  if (state === 'dead' && mode === 'norez') {
-    text('DEREZZED', W / 2, 160, 56, RED, 'center', 22);
-    text('No Rez run over at level ' + level, W / 2, 200, 20, '#fff', 'center', 0);
-    drawButtons(buttons());
-  } else if (state === 'dead') {
-    text('DEREZZED', W / 2, 190, 56, RED, 'center', 22);
-    text('Reached level ' + level, W / 2, 228, 20, '#fff', 'center', 0);
-    if (stateTime > 0.5 && Math.floor(performance.now() / 500) % 2) text('TAP TO RETRY LEVEL ' + level, W / 2, 290, 24, ORANGE);
-    text('press R to restart from level 1, Esc for the mode menu', W / 2, 322, 14, 'rgba(255,255,255,0.6)', 'center', 0);
-    const mb = MENU_BTN;
-    ctx.globalAlpha = stateTime > 0.5 ? 1 : 0.4;
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(mb.x, mb.y, mb.w, mb.h);
-    ctx.strokeStyle = CYAN; ctx.lineWidth = 1.5; ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
-    text('MENU', mb.x + mb.w / 2, mb.y + 27, 18, CYAN, 'center', 8);
-    ctx.globalAlpha = 1;
-  }
 }
 
-// ---------- Loop ----------
-let last = performance.now();
+// Fixed 60 Hz simulation: device refresh rate affects rendering, not jump
+// height or level duration. A long stall pauses instead of silently skipping.
 function frame(now) {
-  const dt = Math.min(0.033, (now - last) / 1000);
+  const elapsed = Math.max(0, (now - last) / 1000);
   last = now;
-  update(dt);
-  draw();
+  if (state === 'play' && elapsed > MAX_CATCHUP) pause('Game interrupted');
+  if (state !== 'paused') {
+    accumulator += Math.min(elapsed, MAX_CATCHUP);
+    while (accumulator + 1e-9 >= STEP) {
+      accumulator -= STEP;
+      update(STEP);
+    }
+  } else accumulator = 0;
+  draw(); syncUI();
   requestAnimationFrame(frame);
 }
+syncUI(true); resize();
 requestAnimationFrame(frame);
 
-// Test hook (used for headless verification)
-window.__game = { MENU_BTN, buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; }, best, p, moverBottom, songFor: audio.songFor, get state() { return state; }, get obstacles() { return obstacles; }, startLevel, levelSpeed, levelDuration };
+// Read-only-facing test hook retained for headless verification (tests use
+// the normal inputs plus this snapshot and a local-only instrumented copy).
+window.__game = { buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; },
+  best, p, moverBottom, songFor: audio.songFor, get state() { return state; },
+  get obstacles() { return obstacles; }, get levelTime() { return levelTime; },
+  get score() { return score(); }, get attempt() { return attempt; }, get reduced() { return reduced; },
+  get progress() { return JSON.parse(JSON.stringify(saved)); }, startLevel, levelSpeed, levelDuration };
 })();
 </script>
 </body>
