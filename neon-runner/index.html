@@ -26,11 +26,11 @@ const AIR_TIME = 0.62;               // seconds in the air for a flat jump
 const JUMP_V = GRAVITY * AIR_TIME / 2;
 const BASE_SPEED = 340;              // px/s on level 1
 const SPEED_STEP = 0.05;             // +5% of base speed per level
-const BASE_DURATION = 30;            // seconds on level 1
+const BASE_DURATION = 20;            // seconds on level 1
 const DURATION_STEP = 1;             // +1 second per level
 const PLATFORM_H = 62;               // platform height above floor
 
-const CYAN = '#00f0ff', ORANGE = '#ff8a1f', RED = '#ff2a4d';
+const CYAN = '#00f0ff', ORANGE = '#ff8a1f', RED = '#ff2a4d', PURPLE = '#c040ff';
 
 const levelSpeed = n => BASE_SPEED * (1 + SPEED_STEP * (n - 1));
 const levelDuration = n => BASE_DURATION + DURATION_STEP * (n - 1);
@@ -191,7 +191,7 @@ function update(dt) {
     p.feet += p.vy * dt;
     if (p.vy >= 0) {
       const top = platformUnder(prev, p.feet);
-      if (top !== null) { p.feet = top; p.vy = 0; p.grounded = true; burst(PX, p.feet, ORANGE, 5); }
+      if (top !== null) { p.feet = top; p.vy = 0; p.grounded = true; burst(PX, p.feet, PURPLE, 5); }
       else if (!overGap(PX) && prev <= GROUND + 1 && p.feet >= GROUND) {
         p.feet = GROUND; p.vy = 0; p.grounded = true; burst(PX, p.feet, CYAN, 5);
       }
@@ -285,10 +285,10 @@ function drawObstacles() {
       ctx.strokeRect(o.x, GROUND - o.h, o.w, o.h);
     } else if (o.type === 'plat') {
       const y = GROUND - o.h;
-      glow(ORANGE, 16);
-      ctx.fillStyle = 'rgba(255,138,31,0.25)';
+      glow(PURPLE, 16);
+      ctx.fillStyle = 'rgba(192,64,255,0.3)';
       ctx.fillRect(o.x, y, o.w, 8);
-      ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = PURPLE; ctx.lineWidth = 2.5;
       ctx.strokeRect(o.x, y, o.w, 8);
     }
   }

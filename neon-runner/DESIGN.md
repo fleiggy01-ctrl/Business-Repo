@@ -1,0 +1,168 @@
+# Neon Runner: Design Document
+
+## 1. Requirements
+
+| ID | Requirement | Where it is met |
+|----|-------------|-----------------|
+| R1 | Fast-paced side scroller | Constant-speed auto-scroll, 340 px/s at level 1 (§4) |
+| R2 | One-input control: tap to avoid obstacles or land on a small platform | Single jump action on tap, click, Space, Up, W (§5) |
+| R3 | Each level is 20 s long (originally 30 s) | Level 1 duration is 20 s (§3) |
+| R4 | Small speed increase per level | +5% of base speed per level (§3) |
+| R5 | Each level is 1 s longer than the last | Duration = 19 + level seconds (§3) |
+| R6 | Simple, Tron-like style | Neon cyan and orange line art on black, glow, grid floor (§8) |
+
+Assumptions (not specified in the request):
+- Single player, one file, no build step, no external assets or audio.
+- Dying retries the current level. `R` restarts from level 1.
+- The best level reached is saved in `localStorage`.
+- Desktop and mobile browsers are both supported.
+
+## 2. Game Overview
+
+The player is a glowing cube that runs at a fixed screen position while the world scrolls toward it. The player survives by jumping over barriers, across pits, and onto small platforms that bridge wider pits. Surviving until the level timer ends completes the level. The next level is slightly faster and one second longer. The run continues until the player dies.
+
+### State machine
+
+```
+title --tap--> play --timer reaches 0--> complete --tap--> play (level+1)
+                 |
+                 +--hit barrier / fall into pit--> dead --tap--> play (same level)
+                                                      \--R--> play (level 1)
+```
+
+`R` also restarts from level 1 from `play` and `complete`.
+
+## 3. Level Progression
+
+```
+speed(n)    = 340 * (1 + 0.05 * (n - 1))   px/s
+duration(n) = 20 + (n - 1)                 s
+```
+
+| Level | Duration | Speed | Approx. distance |
+|-------|----------|-------|------------------|
+| 1 | 20 s | 340 (100%) | 6,800 px |
+| 2 | 21 s | 357 (105%) | 7,497 px |
+| 5 | 24 s | 408 (120%) | 9,792 px |
+| 10 | 29 s | 493 (145%) | 14,297 px |
+
+Speed is constant within a level. Both formulas are single-line functions (`levelSpeed`, `levelDuration`), so the progression is easy to change.
+
+Level timing:
+- 0 to 1.4 s of travel: no obstacles spawn (grace period). A level banner shows for about 1.8 s.
+- Spawning stops 2.5 s before the end so the finish is clear.
+- At the end of the timer the state becomes `complete` and collisions are off.
+
+## 4. Mechanics
+
+### Player physics
+- Fixed screen x (200 px), 26 x 26 px box. Only vertical position changes.
+- Gravity 2600 px/s². Jump velocity 806 px/s, derived from a fixed air time of 0.62 s (`v = g * T / 2`).
+- Jump height is about 125 px (`g * T² / 8`) and is the same at every level. Horizontal jump distance grows with speed (`0.62 * speed`).
+- Single jump only. No double jump and no variable-height jump.
+- Input buffer (0.12 s): a tap shortly before landing still jumps.
+- Coyote time (0.08 s): a tap shortly after leaving a ledge still jumps.
+
+### Obstacles
+
+| Type | Behavior | Size |
+|------|----------|------|
+| Barrier | Solid wall. Touching it kills. | 22-30 px wide, 34-58 px tall |
+| Double barrier | Two 22 px barriers, 0.17 s apart, clearable in one jump | about 0.3 s of travel wide at level 1 (44 px of walls plus the gap) |
+| Pit | Gap in the floor. Dies if feet drop 28 px below the floor. | 0.34 s of travel wide |
+| Platform pit | Pit with a one-way platform in the middle, 62 px above floor. Players can land on top but pass through from the side or below. | 0.16 s gap, 0.26 s platform, 0.16 s gap (in travel time) |
+
+Platform pits appear from level 2. A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
+
+### Fairness rule
+Obstacle sizes that depend on horizontal distance are defined in seconds of travel (`size = speed * seconds`), not in pixels. Since the jump air time is fixed, the jump covers the same fraction of each obstacle at every level. The jump distance (0.62 s) always exceeds the widest single-jump pit (0.34 s) and double barrier (about 0.3 s).
+
+### Spawning
+- A countdown `spawnIn` (in px of scroll) triggers the next spawn at the right edge.
+- Pattern weights (level 2+): single barrier 40%, double barrier 18%, pit 20%, platform pit 22%. Level 1 has no platform pits, so that share goes to plain pits.
+- After each pattern, rest time = `max(0.62, 1.15 - 0.04 * level) + random(0, 0.4)` seconds. Obstacles get denser as levels rise, and the minimum is 0.62 s.
+
+### Collision
+- Barrier: AABB overlap between the shrunken player box and the barrier box.
+- Landing: while falling, the player's feet crossing a platform top (with horizontal overlap) or the floor (with the center not over a pit) lands the player.
+- Pit death: feet below floor + 28 px.
+
+## 5. Input
+
+| Input | Action |
+|-------|--------|
+| Tap, click (`pointerdown`) | Jump, or advance a menu state |
+| Space, Up, W | Same |
+| R | Restart from level 1 |
+
+Menu transitions have short delays (0.5 s after death, 0.6 s after completion) to prevent an accidental double tap from skipping the screen.
+
+## 6. Architecture
+
+One HTML file with an inline script in an IIFE. No dependencies.
+
+| Section | Responsibility |
+|---------|----------------|
+| Config | Constants for size, physics, progression |
+| State | Level, timer, obstacle list, player, trail, particles |
+| Input | Keyboard and pointer handlers calling `press()` |
+| Generation | `spawn()` creates obstacle patterns |
+| Update | Fixed per-frame step: scroll, spawn, jump, physics, collision, level end |
+| Drawing | Background, floor, obstacles, player, particles, HUD, overlays |
+| Loop | `requestAnimationFrame`, delta time capped at 33 ms |
+
+Data model:
+- Obstacle: `{ type: 'bar' | 'gap' | 'plat', x, w, h? }`. `x` is the screen position and moves left each frame.
+- Player: `{ feet, vy, grounded, coyote, buffer }`.
+
+Design choices:
+- World scrolls instead of the player moving. Objects are removed once they pass the left edge, so there is no world-coordinate growth.
+- Delta-time based movement. The delta cap prevents tunneling after a tab switch.
+- `window.__game` exposes state for headless testing.
+
+## 7. Rendering and Display
+
+- Logical resolution 960 x 540, scaled to fit the window with letterboxing and device pixel ratio.
+- `touch-action: none` on the canvas prevents scrolling and zooming while tapping.
+- Effects use canvas `shadowBlur` for glow. Particles are small squares on jump, landing, level completion and death. A short screen shake plays on death.
+
+## 8. Visual Style
+
+| Element | Look |
+|---------|------|
+| Background | Near-black `#02040a`, faint cyan grid and horizon glow, parallax vertical lines |
+| Floor | Cyan glowing line with a grid below. Pits are dark with red edges. |
+| Player | Cyan outlined cube with a white visor and a light-ribbon trail |
+| Hazards | Orange outlined barriers (deadly) |
+| Platforms | Purple outlined ledges (safe to land on), purple landing sparks |
+| Text | Monospace, glowing. "DEREZZED" on death. |
+| HUD | Level (left), time remaining (right), speed % and best level (center), progress bar |
+
+Palette: cyan `#00f0ff` (player, floor), orange `#ff8a1f` (barriers), purple `#c040ff` (platforms), red `#ff2a4d` (pit edges, death), white.
+
+Color rule: orange and red mean danger, purple and cyan mean safe footing.
+
+## 9. Persistence
+
+`localStorage['neonRunnerBest']` holds the highest level reached. Nothing else is stored.
+
+## 10. Testing
+
+Done:
+- Syntax check of the inline script with Node.
+- Headless simulation: DOM and canvas stubbed, a bot reads obstacle positions and jumps. It completed levels 1-5, covering all four obstacle types.
+
+Not yet done:
+- Visual check in a real browser and on a touch device.
+- Human playtesting of difficulty. The bot is more precise than a person.
+
+## 11. Open Questions and Risks
+
+- Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster.
+- No pause control. A background tab pauses via `requestAnimationFrame`, but there is no in-game pause.
+- No sound.
+- Retry-from-current-level means the best-level stat does not reflect a full run. A separate score (for example, total time survived) could be added.
+
+## 12. Possible Extensions (out of scope)
+
+Sound effects, a pause button, a score or time-based leaderboard, variable-height jump, moving or ceiling hazards, color themes per level.
