@@ -111,16 +111,16 @@ Level timing:
 | Type | Behavior | Size |
 |------|----------|------|
 | Barrier | Solid wall. Touching it kills. | 22-30 px wide, 34-58 px tall |
-| Double barrier | Two 22 px barriers, 58 px apart, clearable in one jump | 102 px wide |
+| Double barrier | Two 22 px barriers, 35 px apart, clearable in one jump | 79 px wide (was 58 px apart; narrowed after the first-time player test showed it caused most early deaths) |
 | Pit | Gap in the floor. Dies if feet drop 28 px below the floor. | 116 px wide |
 | Platform pit | Pit with a one-way platform in the middle, 62 px above floor. Players can land on top but pass through from the side or below. | 54 px gap, 88 px platform, 54 px gap |
 | Spike strip (level 10+) | Row of red spikes on the floor. Touching it kills. Low but wide, so it needs a well-timed jump. | 64-96 px wide, 20 px tall (hitbox 12 px, 4 px inset per end) |
 | Moving block (level 25+) | Orange block that moves up and down on a dashed rail. Jump over it when it is down; stay on the ground and run under it when it is up. Jumping when it is up, or not jumping when it is down, kills. | 34 x 30 px, travels 0-90 px above floor, 1.3 s cycle |
 
-Platform pits appear from level 2, spike strips from level 10, moving blocks from level 25. The level banner announces each new type on the level it first appears ("NEW: SPIKES", "NEW: MOVING BLOCKS"). A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
+Platform pits appear from level 2, spike strips from level 10, moving blocks from level 25. The level banner announces each new type on the level it first appears ("NEW: PLATFORMS", "NEW: SPIKES", "NEW: MOVING BLOCKS"). A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
 
 ### Fairness rule
-The jump arc and every obstacle are fixed in pixels, so each obstacle needs the same jump at every level. The jump (210 px) always covers the widest single-jump pit (116 px) and double barrier (102 px). Difficulty rises only because the run gets faster. Timing slack shrinks roughly in proportion to speed, and every obstacle stays clearable.
+The jump arc and every obstacle are fixed in pixels, so each obstacle needs the same jump at every level. The jump (210 px) always covers the widest single-jump pit (116 px) and double barrier (79 px). Difficulty rises only because the run gets faster. Timing slack shrinks roughly in proportion to speed, and every obstacle stays clearable.
 
 Earlier versions sized pits and spikes by travel time but kept the airtime fixed, while barriers were fixed pixels. Barriers therefore passed under the runner faster than the jump shortened, and they got easier with level (see the table).
 
@@ -318,12 +318,31 @@ Not yet done:
 - Listening test. The music and derez sound have not been heard, only checked for correct scheduling.
 - Human playtesting of difficulty. The bot is more precise than a person.
 
-## 12. Open Questions and Risks
+## 12. First-time player test
+
+Simulated players (real game code; jump at a tuned distance with gaussian timing error: first-timer ±70 ms, casual ±45 ms, practised ±25 ms; first-timers misread 20% of moving blocks). Before the fixes, the double barrier was 18% of obstacles but caused 82% of first-timer deaths in levels 1-3. Chance to clear a level on one attempt:
+
+| | L1 | L5 | L10 | L15 | L20 |
+|---|---|---|---|---|---|
+| First-timer, before | 64% | 48% | 28% | 12% | 2% |
+| First-timer, after | 90% | 64% | 48% | 14% | 8% |
+| Casual, before | 84% | 90% | 62% | 56% | 14% |
+| Casual, after | 98% | 82% | 92% | 74% | 44% |
+
+Fixes from the test:
+- Double-barrier gap 58 px to 35 px (timing slack for the tallest pair at level 1: 0.10 s to 0.17 s).
+- Normal death screen: "TAP TO RETRY" is always shown (dim for the first 0.5 s, then pulsing); MENU is a quieter secondary button.
+- Portrait title on touch devices: "ROTATE FOR A BIGGER VIEW" hint (the runner is about 11 px tall in portrait on a 390 px phone, 23 px in landscape).
+- Portrait title says "TAP A MODE TO START" (only the buttons respond there).
+- Title buttons and HUD show the best level cleared ("none yet" / "NONE" before the first clear), not the best level started.
+- "NEW: PLATFORMS" banner on level 2.
+
+## 13. Open Questions and Risks
 
 - Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster. Spikes (level 10) and moving blocks (level 25) add variety but no extra density.
 - No pause control. A background tab pauses via `requestAnimationFrame`, but there is no in-game pause.
 - Normal's best level does not reflect a full run, since retries are unlimited. No Rez's best level does.
 
-## 13. Possible Extensions (out of scope)
+## 14. Possible Extensions (out of scope)
 
 Landing sound effect, a pause button, a score or time-based leaderboard, variable-height jump, ceiling hazards, color themes per level.

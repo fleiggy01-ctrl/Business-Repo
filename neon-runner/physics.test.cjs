@@ -178,6 +178,7 @@ test('speed/duration formulas and spawn geometry hold across 500 levels / 6000 g
         if(o.type==='mover') assert.ok(n>=25);
         if(o.type==='plat') assert.ok(n>=2);
         if(o.type==='gap') near(o.w,340*(obs.length===2?.58:.34)); // jump lengths are fixed px now
+        if(o.type==='bar' && obs.length===2 && o===obs[1]) near(o.x-(obs[0].x+obs[0].w),35); // double-barrier gap
         used=Math.max(used,o.x+o.w-1000);
       }
       const rest=(h.t.spawnIn-used)/speed, minimum=Math.max(.62,1.15-.04*n);
