@@ -12,9 +12,11 @@
 | R6 | Simple, Tron-like style | Neon cyan and orange line art on black, glow, grid floor (§8) |
 | R7 | Spikes as an obstacle from level 10 | Spike strips (§4) |
 | R8 | Moving obstacles from level 25 | Moving blocks (§4) |
+| R9 | Upbeat, copyright-free music in the Tron style | Synthesized synthwave loop (§9) |
+| R10 | Copyright-free derez sound on death | Synthesized glitch effect (§9) |
 
 Assumptions (not specified in the request):
-- Single player, one file, no build step, no external assets or audio.
+- Single player, one file, no build step, no external assets. Audio is synthesized in code.
 - Dying retries the current level. `R` restarts from level 1.
 - The best level reached is saved in `localStorage`.
 - Desktop and mobile browsers are both supported.
@@ -110,6 +112,7 @@ The player's x is fixed and the speed is constant, so the moment the player reac
 | Tap, click (`pointerdown`) | Jump, or advance a menu state |
 | Space, Up, W | Same |
 | R | Restart from level 1 |
+| M, or tap the speaker icon (bottom right) | Mute or unmute all sound |
 
 Menu transitions have short delays (0.5 s after death, 0.6 s after completion) to prevent an accidental double tap from skipping the screen.
 
@@ -158,27 +161,64 @@ Palette: cyan `#00f0ff` (player, floor), orange `#ff8a1f` (barriers), purple `#c
 
 Color rule: orange and red mean danger, purple and cyan mean safe footing.
 
-## 9. Persistence
+## 9. Audio
 
-`localStorage['neonRunnerBest']` holds the highest level reached. Nothing else is stored.
+All audio is generated live with the Web Audio API. There are no audio files, samples or third-party tracks. The music and sound effects are original and written for this project in code, so there are no licenses to track.
 
-## 10. Testing
+### Music
+An upbeat synthwave loop in the style of 80s electronic film scores.
+
+| Part | Sound | Pattern |
+|------|-------|---------|
+| Tempo and key | 128 BPM, A minor | Am, F, C, G, one bar each, 4-bar loop |
+| Kick | Sine with a fast pitch drop (150 to 40 Hz) | Every beat |
+| Snare | High-passed noise plus a short 190 Hz tone | Beats 2 and 4 |
+| Hi-hat | Short high-passed noise | Every 16th, accented off-beats |
+| Bass | Sawtooth through a resonant low-pass with a filter "pluck" | 8th notes, alternating root and octave |
+| Arpeggio | Square wave with a 3/16 echo | 16th notes over the chord tones |
+| Lead | Two detuned sawtooths, low-passed | 4-bar melody on every other loop, so the track alternates groove and melody |
+
+Behavior:
+- Starts on the first tap (browsers block audio until a user gesture), fading in over 0.3 s.
+- Restarts from the top each time a level starts. Keeps playing through the level-complete screen.
+- Stops with a 0.15 s fade on death, so the derez sound plays alone.
+- The audio context suspends when the tab is hidden and resumes when it is visible again.
+
+Scheduling uses a 25 ms timer that queues notes up to 120 ms ahead on the audio clock. Timing stays tight even when frames drop. If the timer stalls, the schedule jumps to the current time instead of playing a burst of late notes.
+
+### Derez sound
+About one second long, played on death:
+- A square wave whose pitch falls in 20 jittery steps (1200 Hz down to about 40 Hz), giving a digital "breaking apart" glitch.
+- Band-passed noise sweeping from 3000 Hz down to 150 Hz.
+- A low sine drop from 220 Hz to 30 Hz for weight.
+
+### Mixing and mute
+- Music and effects go through separate gain buses into a master gain and a compressor, to prevent clipping.
+- Mute (M key or speaker icon) sets the master gain to 0. A tap on the icon does not trigger a jump.
+
+## 10. Persistence
+
+`localStorage` holds two values: `neonRunnerBest` (highest level reached) and `neonRunnerMuted` (sound preference). Nothing else is stored.
+
+## 11. Testing
 
 Done:
 - Syntax check of the inline script with Node.
 - Headless simulation: DOM and canvas stubbed, a bot reads obstacle positions and jumps. It completed 15 runs each of levels 1-4, 10-13 and 25-28, plus levels 40-41, covering every obstacle type. A bot that picks the wrong answer for moving blocks died in 5 of 5 runs, which confirms they are a real decision.
 
+- Audio, headless with a mock Web Audio API that rejects invalid values (non-finite numbers, exponential ramps to 0). Checked that music starts on the first tap, stays about 0.1 s ahead of the audio clock, stops on death, restarts on retry, and that the derez sound fires on the death frame. Also checked the speaker icon and M key toggle mute, and the icon tap doesn't jump. No errors.
+
 Not yet done:
 - Visual check in a real browser and on a touch device.
+- Listening test. The music and derez sound have not been heard, only checked for correct scheduling.
 - Human playtesting of difficulty. The bot is more precise than a person.
 
-## 11. Open Questions and Risks
+## 12. Open Questions and Risks
 
 - Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster. Spikes (level 10) and moving blocks (level 25) add variety but no extra density.
 - No pause control. A background tab pauses via `requestAnimationFrame`, but there is no in-game pause.
-- No sound.
 - Retry-from-current-level means the best-level stat does not reflect a full run. A separate score (for example, total time survived) could be added.
 
-## 12. Possible Extensions (out of scope)
+## 13. Possible Extensions (out of scope)
 
-Sound effects, a pause button, a score or time-based leaderboard, variable-height jump, ceiling hazards, color themes per level.
+Jump and landing sound effects, music that speeds up with level, a pause button, a score or time-based leaderboard, variable-height jump, ceiling hazards, color themes per level.
