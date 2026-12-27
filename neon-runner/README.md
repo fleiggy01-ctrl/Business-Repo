@@ -3,7 +3,7 @@
 Single-file neon side scroller. Open `index.html` in a browser; no build or external assets.
 
 - Tap anywhere, click, Space, Up or W to jump. Clear barriers, cross pits, land on purple platforms.
-- From level 10: spikes. From level 25: moving blocks; jump when down, run under when raised.
+- A new obstacle every 5 levels: purple platforms from level 5, spikes from level 10, moving blocks from level 15 (jump when down, run under when raised).
 - Level 1 is 20 seconds. Each level adds one second and 5% of base speed; the original obstacle generation remains unchanged.
 - Pick a mode on the title screen. Normal retries the current level. No Rez ends the run on death; restart from level 1 or switch to Normal at the reached level.
 - P pauses/resumes; R restarts; Esc (or MENU on the Normal death screen) returns to the title screen. Losing focus pauses the run automatically.
