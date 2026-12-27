@@ -13,7 +13,7 @@
 | R7 | Spikes as an obstacle from level 10 | Spike strips (§4) |
 | R8 | Moving obstacles (originally from level 25) | Moving blocks (§4) |
 | R20 | A new obstacle type every 5 levels | Platforms 5, spikes 10, moving blocks 15 (§4) |
-| R21 | New obstacles from level 20, every 4 levels | Lasers 20, light cycles 24, boost pads 28, trap floors 32 (§4) |
+| R21 | A new obstacle every 5 levels through level 40 | Lasers 20, light cycles 25, boost pads 30, trap floors 35, chasers 40 (§4) |
 | R9 | Upbeat, copyright-free music in the Tron style | Synthesized synthwave loop (§9) |
 | R10 | Copyright-free derez sound on death | Synthesized glitch effect (§9) |
 | R11 | Light, fun jump sound in the game's style | Synthesized rising blip (§9) |
@@ -118,12 +118,13 @@ Level timing:
 | Platform pit | Pit with a one-way platform in the middle, 62 px above floor. Players can land on top but pass through from the side or below. | 54 px gap, 88 px platform, 54 px gap |
 | Spike strip (level 10+) | Row of red spikes on the floor. Touching it kills. Low but wide, so it needs a well-timed jump. | 64-96 px wide, 20 px tall (hitbox 12 px, 4 px inset per end) |
 | Laser (level 20+) | Low red beam between two emitters, 40-46 px above the floor. Stay on the ground and run under it; any jump that is in the air while it passes hits it. | 221-289 px long (longer than the 190 px a jump spends above it, so it can't be jumped over) |
-| Light cycle (level 24+) | Orange Tron bike with a light trail, racing toward you at 1.6x the scroll speed. Jump over it, earlier than its distance suggests. It spawns further out, so it reaches you when a normal obstacle spawned at the same moment would. | 60 x 18 px |
-| Boost pad + wall (level 28+) | Purple pad on the floor, then a 150 px wall (a normal jump peaks at 118 px). Run onto the pad and it launches a 1.75x jump that peaks over the wall. Jumping on the approach skips the pad and hits the wall; a tap just before the pad is absorbed by the input buffer and still boosts. | Pad 44 px; wall 26 x 150 px, placed under the boosted apex |
-| Trap floor (level 32+) | Looks like floor (only faint red seams below it) until 0.55 s before you reach it, then drops away into a pit. React and jump. | 116 px (same as a pit) |
+| Light cycle (level 25+) | Orange Tron bike with a light trail, racing toward you at 1.6x the scroll speed. Jump over it, earlier than its distance suggests. It spawns further out, so it reaches you when a normal obstacle spawned at the same moment would. | 60 x 18 px |
+| Boost pad + wall (level 30+) | Purple pad on the floor, then a 150 px wall (a normal jump peaks at 118 px). Run onto the pad and it launches a 1.75x jump that peaks over the wall. Jumping on the approach skips the pad and hits the wall; a tap just before the pad is absorbed by the input buffer and still boosts. | Pad 44 px; wall 26 x 150 px, placed under the boosted apex |
+| Trap floor (level 35+) | Looks like floor (only faint red seams below it) until 0.55 s before you reach it, then drops away into a pit. React and jump. | 116 px (same as a pit) |
+| Chaser (level 40+) | Orange light cycle coming up from behind, closing in at the scroll speed. Blinking chevrons at the left edge warn while it is off screen. Jump as it reaches you. It arrives when a normal obstacle spawned at the same moment would. | 44 x 18 px |
 | Moving block (level 15+) | Orange block that moves up and down on a dashed rail. Jump over it when it is down; stay on the ground and run under it when it is up. Jumping when it is up, or not jumping when it is down, kills. | 34 x 30 px, travels 0-90 px above floor, 1.3 s cycle |
 
-A new obstacle type arrives every 5 levels to level 15 (platform pits 5, spike strips 10, moving blocks 15; originally 2, 10 and 25), then every 4 levels from 20: lasers 20, light cycles 24, boost pads 28, trap floors 32. Laser, boost pad, light cycle and trap floor banners add a one-line tip ("Stay on the ground", "Faster than they look", "Run onto the pad, don't jump", "Watch the floor"). Nothing new appears after level 32. The level banner announces each new type on the level it first appears ("NEW: PLATFORMS", "NEW: SPIKES", "NEW: MOVING BLOCKS"). A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
+A new obstacle type arrives every 5 levels to level 15 (platform pits 5, spike strips 10, moving blocks 15; originally 2, 10 and 25), and continuing every 5 levels: lasers 20, light cycles 25, boost pads 30, trap floors 35, chasers 40. Banners for these add a one-line tip ("Stay on the ground", "Faster than they look", "Run onto the pad, don't jump", "Watch the floor", "Coming from behind"). Nothing new appears after level 40. The level banner announces each new type on the level it first appears ("NEW: PLATFORMS", "NEW: SPIKES", "NEW: MOVING BLOCKS"). A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
 
 ### Fairness rule
 The jump arc and every obstacle are fixed in pixels, so each obstacle needs the same jump at every level. The jump (210 px) always covers the widest single-jump pit (116 px) and double barrier (79 px). Difficulty rises only because the run gets faster. Timing slack shrinks roughly in proportion to speed, and every obstacle stays clearable.
@@ -152,9 +153,10 @@ Timing slack in seconds for a single tap, measured by brute-force search over ju
   | Spike strip | 16 | 10 |
   | Moving block | 16 | 15 |
   | Laser | 12 | 20 |
-  | Light cycle | 12 | 24 |
-  | Boost pad + wall | 10 | 28 |
-  | Trap floor | 12 | 32 |
+  | Light cycle | 12 | 25 |
+  | Boost pad + wall | 10 | 30 |
+  | Trap floor | 12 | 35 |
+  | Chaser | 10 | 40 |
 
 ### Moving block timing
 The player's x is fixed and the speed is constant, so the moment the player reaches a block is known when it spawns (`arrive = distance / speed`). The block's phase is set so that at that moment it is either fully down or fully up, chosen at random. Its height is `90 * (1 - cos(2π(age - arrive) / 1.3 + phase)) / 2`. The player crosses the block in under 0.1 s, during which it moves less than 2 px, so each block always has exactly one correct answer. When fully up, its underside is 90 px above the floor, above the 26 px player. Players have to read where the block is heading as it approaches.
@@ -347,17 +349,17 @@ Fixes from the test:
 - Title buttons and HUD show the best level cleared ("none yet" / "NONE" before the first clear), not the best level started.
 - "NEW: PLATFORMS" banner on level 2.
 
-### Levels 20-40 with the new obstacles (simulated)
-Chance to clear on one attempt, 40 runs each; "before" is the same levels without the new obstacles.
+### Levels 20-45 with the new obstacles (simulated)
+Chance to clear on one attempt, 40 runs each; "before" is the same levels with nothing new after level 15.
 
-| | L20 | L24 | L28 | L32 | L36 | L40 |
+| | L20 | L25 | L30 | L35 | L40 | L45 |
 |---|---|---|---|---|---|---|
-| Practised (±25 ms), before | 60% | 75% | 78% | 65% | 40% | 10% |
-| Practised, after | 70% | 68% | 55% | 60% | 20% | 8% |
-| Casual (±45 ms), before | 23% | 15% | 3% | 0% | 0% | 0% |
-| Casual, after | 18% | 8% | 5% | 0% | 3% | 0% |
+| Practised (±25 ms), before | 60% | 88% | 70% | 50% | 10% | 13% |
+| Practised, after | 70% | 78% | 55% | 55% | 20% | 28% |
+| Casual (±45 ms), before | 23% | 28% | 8% | 3% | 0% | 0% |
+| Casual, after | 18% | 15% | 0% | 0% | 0% | 0% |
 
-A brute-force check of jump timings finds a clearing tap for every obstacle on every level from 15 to 40. Lasers and the boost-pad wall caused about 20% of practised-player deaths from level 20, mostly from the assumed 3% of times they jump anyway; real misread rates need a playtest.
+Levels 25-30 get harder. Levels 40+ get slightly easier because the new types replace some double barriers and pits, and chasers rarely kill. A brute-force check of jump timings finds a clearing tap for every obstacle on every level from 15 to 50. Lasers and the boost-pad wall caused about 20% of practised-player deaths from level 20, mostly from the assumed 3% of times they jump anyway; real misread rates need a playtest.
 
 ## 13. Open Questions and Risks
 

@@ -67,14 +67,16 @@ const BASE_DURATION = 20;            // seconds on level 1
 const DURATION_STEP = 1;             // +1 second per level
 const PLATFORM_H = 62;               // platform height above floor
 // A new obstacle type every 5 levels.
-const PLATFORMS_FROM = 5;            // first level with platform pits
-const SPIKES_FROM = 10;              // first level with spike strips
-const MOVERS_FROM = 15;              // first level with moving blocks
-// From level 20, a new obstacle every 4 levels.
+// A new obstacle type every 5 levels, from 5 to 40.
+const PLATFORMS_FROM = 5;            // platform pits
+const SPIKES_FROM = 10;              // spike strips
+const MOVERS_FROM = 15;              // moving blocks
 const LASERS_FROM = 20;              // low laser beam: stay on the ground
-const CYCLES_FROM = 24;              // light cycle racing toward you
-const BOOSTS_FROM = 28;              // boost pad launching you over a tall wall
-const TRAPS_FROM = 32;               // floor that drops away as you approach
+const CYCLES_FROM = 25;              // light cycle racing toward you
+const BOOSTS_FROM = 30;              // boost pad launching you over a tall wall
+const TRAPS_FROM = 35;               // floor that drops away as you approach
+const CHASERS_FROM = 40;             // light cycle catching up from behind
+const CHASER_REL = 1.0;              // chaser closes in at this multiple of the scroll speed
 const LASER_LOW = 40, LASER_THICK = 6; // beam bottom above the floor, beam thickness
 const CYCLE_BOOST = 0.6;             // light cycles move 1.6x the scroll speed
 const BOOST_GAIN = 1.75;             // boost pad jump height vs a normal jump
@@ -92,6 +94,7 @@ const NEW_TYPES = [                  // level banners for each newly introduced 
   { from: CYCLES_FROM, label: 'NEW: LIGHT CYCLES', tip: 'Faster than they look', color: ORANGE },
   { from: BOOSTS_FROM, label: 'NEW: BOOST PADS', tip: "Run onto the pad, don't jump", color: PURPLE },
   { from: TRAPS_FROM, label: 'NEW: TRAP FLOORS', tip: 'Watch the floor', color: RED },
+  { from: CHASERS_FROM, label: 'NEW: CHASERS', tip: 'Coming from behind', color: ORANGE },
 ];
 
 const levelSpeed = n => BASE_SPEED * (1 + SPEED_STEP * (n - 1));
@@ -697,6 +700,7 @@ function spawn() {
     ['cycle', lv >= CYCLES_FROM ? 12 : 0],
     ['boost', lv >= BOOSTS_FROM ? 10 : 0],
     ['trap', lv >= TRAPS_FROM ? 12 : 0],
+    ['chaser', lv >= CHASERS_FROM ? 10 : 0],
   ];
   let r = Math.random() * patterns.reduce((a, [, w]) => a + w, 0), kind;
   for (const [k, w] of patterns) { if ((r -= w) < 0) { kind = k; break; } }
@@ -741,6 +745,11 @@ function spawn() {
     const w = reach * 0.34;
     obstacles.push({ type: 'trap', x, w, open: false, openT: 0 });
     used = w;
+  } else if (kind === 'chaser') {    // light cycle from behind: reaches the runner when a
+    // normal obstacle spawned now would, closing in at CHASER_REL x the scroll speed
+    const w = 44, h = 18, vr = speed * CHASER_REL, arrive = (x - PX) / speed;
+    obstacles.push({ type: 'chaser', x: PX - PW / 2 - vr * arrive - w, w, h, vr });
+    used = 0;                        // takes no space ahead; the rest gap still follows it
   } else {                           // block that moves up and down
     // The player's arrival time is fixed (constant speed, fixed x), so the
     // phase is set so the block is fully down (jump over) or fully up
@@ -797,7 +806,7 @@ function overlapDuringStep(inequalities) {
   return lo < hi;
 }
 function sweptHit(o, prevFeet, feet) {
-  if (!['bar', 'spike', 'mover', 'laser', 'cycle'].includes(o.type)) return false;
+  if (!['bar', 'spike', 'mover', 'laser', 'cycle', 'chaser'].includes(o.type)) return false;
   const l = PX - PW / 2 + 3, r = PX + PW / 2 - 3;
   const oldX = o.prevX ?? o.x, inset = o.type === 'spike' ? 4 : 0;
   const horizontal = [[r - oldX - inset, r - o.x - inset],
@@ -842,7 +851,9 @@ function update(dt) {
   scroll += speed * dt;
   const dx = speed * dt;
   for (const o of obstacles) {
-    o.prevX = o.x; o.x -= o.type === 'cycle' ? dx * (1 + CYCLE_BOOST) : dx;
+    o.prevX = o.x;
+    if (o.type === 'chaser') o.x += o.vr * dt;  // moves right, toward the runner's back
+    else o.x -= o.type === 'cycle' ? dx * (1 + CYCLE_BOOST) : dx;
     if (o.type === 'mover') { o.prevBottom = moverBottom(o); o.age += dt; }
     if (o.type === 'trap') {
       if (!o.open && o.x - (PX + PW / 2) <= speed * TRAP_WARN) {
@@ -893,14 +904,15 @@ function update(dt) {
   // crossed the entire player between ticks. Platforms remain one-way.
   for (const o of obstacles) {
     if (sweptHit(o, prevFeet, p.feet)) {
-      die({ spike: 'Hit spikes', mover: 'Hit a moving block', laser: 'Hit a laser', cycle: 'Hit a light cycle' }[o.type] ||
+      die({ spike: 'Hit spikes', mover: 'Hit a moving block', laser: 'Hit a laser', cycle: 'Hit a light cycle', chaser: 'Hit a chaser' }[o.type] ||
         (o.tall ? 'Hit a wall' : 'Hit a barrier')); return;
     }
   }
   for (const o of obstacles) {
-    if (o.type !== 'plat' && o.type !== 'pad' && !o.scored && o.x + o.w < PX - PW / 2) { o.scored = true; levelHazards++; }
+    const passed = o.type === 'chaser' ? o.x > PX + PW / 2 : o.x + o.w < PX - PW / 2;
+    if (o.type !== 'plat' && o.type !== 'pad' && !o.scored && passed) { o.scored = true; levelHazards++; }
   }
-  obstacles = obstacles.filter(o => o.x + o.w > -50);
+  obstacles = obstacles.filter(o => o.type === 'chaser' ? o.x < W + 50 : o.x + o.w > -50);
   if (levelTime + 1e-9 >= duration) { levelTime = duration; completeLevel(); }
 }
 
@@ -1029,6 +1041,26 @@ function drawObstacles() {
       ctx.moveTo(x, y - 6); ctx.lineTo(x + 14, y - o.h); ctx.lineTo(x + 40, y - o.h); ctx.lineTo(x + o.w, y - 8);
       ctx.lineTo(x + o.w, y - 3); ctx.lineTo(x, y - 3); ctx.closePath(); ctx.fill(); ctx.stroke();
       for (const wx of [x + 12, x + o.w - 12]) { ctx.beginPath(); ctx.arc(wx, y - 6, 6, 0, Math.PI * 2); ctx.stroke(); }
+    } else if (o.type === 'chaser') {
+      const y = GROUND, x = o.x;
+      if (x + o.w < 0) {               // off screen behind: blinking warning at the left edge
+        const near = Math.max(0, Math.min(1, 1 + (x + o.w) / 500));
+        if (Math.floor(performance.now() / 120) % 2 || near > 0.8) {
+          glow(ORANGE, 14); ctx.strokeStyle = ORANGE; ctx.lineWidth = 3; ctx.globalAlpha = 0.4 + 0.6 * near;
+          ctx.beginPath();
+          for (const ox of [10, 24]) { ctx.moveTo(ox, y - 30); ctx.lineTo(ox + 10, y - 20); ctx.lineTo(ox, y - 10); }
+          ctx.stroke(); ctx.globalAlpha = 1;
+        }
+      } else {
+        const g = ctx.createLinearGradient(x, 0, x - 160, 0);           // trail behind it (left)
+        g.addColorStop(0, 'rgba(255,138,31,0.7)'); g.addColorStop(1, 'rgba(255,138,31,0)');
+        ctx.fillStyle = g; ctx.fillRect(x - 160, y - 12, 166, 4);
+        glow(ORANGE, 16); ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5; ctx.fillStyle = 'rgba(255,138,31,0.25)';
+        ctx.beginPath();                                                // body, nose to the right
+        ctx.moveTo(x + o.w, y - 6); ctx.lineTo(x + o.w - 12, y - o.h); ctx.lineTo(x + 10, y - o.h); ctx.lineTo(x, y - 8);
+        ctx.lineTo(x, y - 3); ctx.lineTo(x + o.w, y - 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        for (const wx of [x + 9, x + o.w - 9]) { ctx.beginPath(); ctx.arc(wx, y - 6, 5, 0, Math.PI * 2); ctx.stroke(); }
+      }
     } else if (o.type === 'pad') {
       const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 120);
       glow(PURPLE, 18); ctx.fillStyle = `rgba(192,64,255,${0.35 + 0.3 * pulse})`;   // purple = safe to step on
