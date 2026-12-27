@@ -6,9 +6,9 @@
 |----|-------------|-----------------|
 | R1 | Fast-paced side scroller | Constant-speed auto-scroll, 340 px/s at level 1 (§4) |
 | R2 | One-input control: tap to avoid obstacles or land on a small platform | Single jump action on tap, click, Space, Up, W (§5) |
-| R3 | Each level is 30 s long | Level 1 duration is 30 s (§3) |
+| R3 | Each level is 20 s long (originally 30 s) | Level 1 duration is 20 s (§3) |
 | R4 | Small speed increase per level | +5% of base speed per level (§3) |
-| R5 | Each level is 1 s longer than the last | Duration = 29 + level seconds (§3) |
+| R5 | Each level is 1 s longer than the last | Duration = 19 + level seconds (§3) |
 | R6 | Simple, Tron-like style | Neon cyan and orange line art on black, glow, grid floor (§8) |
 
 Assumptions (not specified in the request):
@@ -36,15 +36,15 @@ title --tap--> play --timer reaches 0--> complete --tap--> play (level+1)
 
 ```
 speed(n)    = 340 * (1 + 0.05 * (n - 1))   px/s
-duration(n) = 30 + (n - 1)                 s
+duration(n) = 20 + (n - 1)                 s
 ```
 
 | Level | Duration | Speed | Approx. distance |
 |-------|----------|-------|------------------|
-| 1 | 30 s | 340 (100%) | 10,200 px |
-| 2 | 31 s | 357 (105%) | 11,067 px |
-| 5 | 34 s | 408 (120%) | 13,872 px |
-| 10 | 39 s | 493 (145%) | 19,227 px |
+| 1 | 20 s | 340 (100%) | 6,800 px |
+| 2 | 21 s | 357 (105%) | 7,497 px |
+| 5 | 24 s | 408 (120%) | 9,792 px |
+| 10 | 29 s | 493 (145%) | 14,297 px |
 
 Speed is constant within a level. Both formulas are single-line functions (`levelSpeed`, `levelDuration`), so the progression is easy to change.
 
