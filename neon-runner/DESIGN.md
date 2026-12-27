@@ -197,7 +197,11 @@ Design choices:
 
 - The canvas fills the whole window, width and height, in both orientations. The world is always 960 logical px wide, so the distance you can see ahead is the same on every device. The logical view height follows the screen's aspect ratio (`VH = 960 x height / width`, at least 400).
 - The 540 px tall world band sits inside the view. With spare height (portrait, square windows) three quarters of the extra space goes above the world and a quarter below; the sky and floor grid extend to fill it. On short landscape screens the empty top of the sky is cropped instead (the jump apex and the HUD stay visible).
-- In portrait (view height over 760) menus stack vertically and the UI is zoomed up to 1.9x so text stays readable; menus sit just above the floor line, and the HUD sits at the top of the world band during play. Landscape uses the original layout, shrunk slightly on short screens.
+- In portrait (view height over 760) the world band is centred vertically and the UI, zoomed up to 1.9x so text stays readable, uses the whole screen:
+  - Sky zone above the world: logo, HUD (at the top of the screen during play), level banner, and the DEREZZED / COMPLETE / PAUSED headings.
+  - Floor zone below the world: "tap to continue" prompts, the MENU button, the No Rez RESTART / NORMAL buttons (side by side), the runner-colour button and hints.
+  - Title mode buttons sit above the floor line: stacked when there is room (tall phones), side by side on shorter screens and tablets.
+- Landscape uses the original layout, shrunk slightly on short screens. Portrait changes do not affect it (checked pixel-identical at 1280x720 and 844x390).
 - Screens wider than 960:400 (rare) keep the minimum height and get thin side bars.
 - Corner icons are scaled so they are at least about 40 CSS px on any screen.
 - **Fullscreen:** the bracket icon (or F) toggles fullscreen through the Fullscreen API, with the webkit-prefixed fallback. The icon is hidden where the API is missing, which includes iPhone Safari; there, "Add to Home Screen" runs the game without browser bars (the page sets the standalone web-app meta tags).
@@ -306,6 +310,8 @@ Done:
 - Title screen and jump flash, in headless Chromium: the title screen at 1280x760, 390x844, 844x390 and 320x568 shows no overflow, and every button and the records toggle is at least 44 px. In phone emulation, average play-area brightness stayed at 12/255 after a tap, where it previously jumped to 68 for about four frames. The browser smoke suite (3 tests) passed.
 
 - PR #7 look restored (headless Chromium): canvas fills the window exactly at 1280x720, 844x390, 390x844 and 320x568; title, play, both death screens and pause checked by screenshot; colour picker cycles only unlocked colours; fullscreen enters and exits; corner icons are at least 40 CSS px. Browser suite 3/3, physics suite 11/11.
+
+- Portrait layout: checked at 390x844, 375x667 and 768x1024 for title, play, both death screens; no overlaps, controls inside the screen and clear of the corner icons.
 
 Not yet done:
 - Visual check in a real browser and on a touch device.

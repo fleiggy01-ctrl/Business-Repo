@@ -375,8 +375,8 @@ function resize() {
   const vw = window.innerWidth || W, vh = window.innerHeight || H;
   VH = Math.max(MIN_VH, W * vh / vw);
   cssScale = Math.min(vw / W, vh / VH);
-  // Spare height goes mostly above the world (room for menus), a quarter below.
-  OY = VH >= H ? Math.round((VH - H) * 0.75) : VH - H;
+  // Portrait centres the world band; other spare height goes mostly above it.
+  OY = VH > 760 ? Math.round((VH - H) / 2) : VH >= H ? Math.round((VH - H) * 0.75) : VH - H;
   const dpr = Math.min(window.devicePixelRatio || 1, 2); // cap framebuffer cost on high-DPI phones
   canvas.style.width = W * cssScale + 'px';
   canvas.style.height = VH * cssScale + 'px';
@@ -387,12 +387,25 @@ function resize() {
   const z = tall ? Math.min(1.9, VH / 620) : Math.min(1, VH / H);
   ui = { tall, z, UW: W / z, top: VH >= H ? OY : -40 * z };
 }
-// Top of the UI layer for the current screen. Portrait sits menus just above
-// the floor line; landscape uses the original 540-tall layout.
-function uiTop() {
-  if (!ui.tall) return ui.top;
-  const bottom = state === 'title' ? 610 : state === 'dead' ? (mode === 'norez' ? 490 : 420) : state === 'play' ? 210 : 300;
-  return Math.max(0, OY + GROUND - 20 - bottom * ui.z);
+// Top of the UI layer. Landscape uses the original 540-tall layout; portrait
+// lays the UI out over the whole screen (see tallZones), so its origin is 0.
+function uiTop() { return ui.tall ? 0 : ui.top; }
+// Portrait screen zones in UI units: the sky above the centred world band
+// (0..top) and the floor area below it (bottom..UH). The world sits between.
+function tallZones() {
+  const z = ui.z;
+  return { top: OY / z, ground: (OY + GROUND) / z, bottom: (OY + H) / z, UH: VH / z };
+}
+// Portrait title layout: logo high in the sky zone, mode buttons above the
+// floor line, colour picker and hints in the floor zone.
+function tallTitle() {
+  const zn = tallZones(), logo = Math.max(70, zn.top * 0.32);
+  const first = logo + 140;                        // below logo, tap hint and "CHOOSE A MODE"
+  const room = zn.ground - 24 - first;             // space above the floor line
+  const stacked = room >= 246;                     // two 112-tall buttons + gap
+  const btn = first + Math.max(0, (room - (stacked ? 246 : 112)) * 0.35);
+  const colour = zn.bottom + (zn.UH - zn.bottom) * 0.18;
+  return { logo, btn, stacked, colour, hint: colour + 72 };
 }
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 100));
@@ -542,28 +555,32 @@ function completeLevel() {
 // Buttons are drawn on the canvas, in UI coordinates (see `ui`).
 function buttons() {
   const tall = ui.tall, UW = ui.UW, bw = 300, bh = 112, gap = 40;
-  const pos = (i, y0) => tall ? { x: (UW - bw) / 2, y: y0 + i * (bh + 22), w: bw, h: bh }
+  // Portrait: title buttons stacked; No Rez death buttons side by side in the floor zone.
+  const stack = (i, y0) => ({ x: (UW - bw) / 2, y: y0 + i * (bh + 22), w: bw, h: bh });
+  const pair = (i, y0) => { const w = (UW - 60) / 2; return { x: 20 + i * (w + 20), y: y0, w, h: bh }; };
+  const pos = (i, y0) => tall ? (state === 'title' && tallTitle().stacked ? stack(i, y0) : pair(i, y0))
     : { x: i === 0 ? UW / 2 - bw - gap / 2 : UW / 2 + gap / 2, y: y0, w: bw, h: bh };
+  const titleY = tall ? tallTitle().btn : 214, deadY = tall ? tallZones().bottom + 30 : 236;
   if (state === 'title') return [
-    { ...pos(0, tall ? 190 : 214), color: CYAN, label: 'NORMAL', sub: 'Derezzed: retry the level',
+    { ...pos(0, titleY), color: CYAN, label: 'NORMAL', sub: 'Derezzed: retry the level',
       info: 'Best level: ' + best.normal, act: () => startMode('normal') },
-    { ...pos(1, tall ? 190 : 214), color: RED, label: 'NO REZ', sub: 'Derezzed: the run is over',
+    { ...pos(1, titleY), color: RED, label: 'NO REZ', sub: 'Derezzed: the run is over',
       info: 'Best level: ' + best.norez, act: () => startMode('norez') },
   ];
   if (state === 'dead' && mode === 'norez') return [
-    { ...pos(0, tall ? 220 : 236), color: RED, label: 'RESTART', sub: 'No Rez from level 1',
+    { ...pos(0, deadY), color: RED, label: 'RESTART', sub: tall ? 'From level 1' : 'No Rez from level 1',
       info: 'Best No Rez level: ' + best.norez, act: () => startMode('norez') },
-    { ...pos(1, tall ? 220 : 236), color: CYAN, label: 'PLAY NORMAL', sub: 'Retry level ' + level + ' in Normal',
+    { ...pos(1, deadY), color: CYAN, label: tall ? 'NORMAL' : 'PLAY NORMAL', sub: tall ? 'Retry level ' + level : 'Retry level ' + level + ' in Normal',
       info: 'Dying retries the level', act: () => { mode = 'normal'; bankedScore = 0; startLevel(level); } },
   ];
   return null;
 }
 // Small MENU button on the Normal death screen (touch devices have no Esc key).
-const menuBtn = () => ({ x: ui.UW / 2 - 90, y: ui.tall ? 300 : 344, w: 180, h: 60 });
+const menuBtn = () => ({ x: ui.UW / 2 - 90, y: ui.tall ? tallZones().bottom + 110 : 344, w: 180, h: 60 });
 const showMenuBtn = () => state === 'dead' && mode === 'normal';
 // Runner colour picker on the title screen, shown once a colour is unlocked.
 const unlockedColours = () => COSMETICS.filter(c => c.available());
-const colourBtn = () => ({ x: ui.UW / 2 - 150, y: ui.tall ? 470 : 336, w: 300, h: 32 });
+const colourBtn = () => ({ x: ui.UW / 2 - 150, y: ui.tall ? tallTitle().colour : 336, w: 300, h: 32 });
 function cycleColour() {
   const list = unlockedColours();
   if (list.length < 2) return;
@@ -1033,7 +1050,72 @@ function drawIcons() {
   ctx.stroke(); ctx.restore();
 }
 
+// Portrait overlay: headings and HUD in the sky zone above the world, actions
+// and hints in the floor zone below it, so the UI spans the whole screen.
+function drawOverlayTall() {
+  const UW = ui.UW, cx = UW / 2, zn = tallZones(), sky = zn.top, floor = zn.bottom;
+  const below = (f) => floor + (zn.UH - floor) * f;   // fraction down the floor zone
+  ctx.save(); ctx.scale(ui.z, ui.z);
+  if (state === 'title') {
+    const L = tallTitle();
+    text('NEON', cx, L.logo, 72, CYAN, 'center', 26);
+    text('RUNNER', cx, L.logo + 62, 52, CYAN, 'center', 22);
+    text('TAP ANYWHERE TO JUMP', cx, L.logo + 102, 18, '#fff', 'center', 0);
+    if (blink()) text('CHOOSE A MODE', cx, L.btn - 16, 18, ORANGE, 'center', 10);
+    drawButtons(buttons());
+    drawColourPicker();
+    text('Clear barriers, cross pits,', cx, L.hint, 15, 'rgba(255,255,255,0.75)', 'center', 0);
+    text('land on purple platforms.', cx, L.hint + 22, 15, 'rgba(255,255,255,0.75)', 'center', 0);
+    text('Each level is 1s longer and faster.', cx, L.hint + 46, 14, 'rgba(255,255,255,0.5)', 'center', 0);
+    if (saveFailed) text('Storage unavailable: progress is kept for this session only.', cx, L.hint + 70, 12, ORANGE, 'center', 0);
+    ctx.restore(); return;
+  }
+  if (state === 'play') {
+    ctx.save(); ctx.translate(0, Math.max(24, sky * 0.12)); drawHUD(); ctx.restore();
+    if (stateTime < 1.8) {
+      ctx.globalAlpha = Math.min(1, (1.8 - stateTime) * 2);
+      text('LEVEL ' + level, cx, sky * 0.62, 54, CYAN, 'center', 22);
+      text(duration + ' SECONDS', cx, sky * 0.62 + 36, 20, '#fff', 'center', 0);
+      if (level === SPIKES_FROM) text('NEW: SPIKES', cx, sky * 0.62 + 70, 22, RED, 'center', 12);
+      if (level === MOVERS_FROM) text('NEW: MOVING BLOCKS', cx, sky * 0.62 + 70, 22, ORANGE, 'center', 12);
+      if (level === 1) text('TAP ANYWHERE TO JUMP', cx, below(0.3), 18, 'rgba(255,255,255,0.7)', 'center', 0);
+      ctx.globalAlpha = 1;
+    }
+  }
+  const head = sky * 0.55;
+  if (state === 'complete') {
+    text('LEVEL ' + level, cx, head - 26, 52, CYAN, 'center', 22);
+    text('COMPLETE', cx, head + 22, 40, CYAN, 'center', 18);
+    text('Next: ' + levelDuration(level + 1) + 's at ' + Math.round(levelSpeed(level + 1) / BASE_SPEED * 100) + '% speed', cx, head + 60, 18, '#fff', 'center', 0);
+    if (newColour) { text('NEW RUNNER COLOUR: ' + newColour.toUpperCase(), cx, below(0.2), 16, PURPLE, 'center', 8);
+      text('change it on the title screen', cx, below(0.2) + 22, 13, 'rgba(255,255,255,0.55)', 'center', 0); }
+    if (stateTime > 0.6 && blink()) text('TAP TO CONTINUE', cx, below(0.45), 24, ORANGE);
+  }
+  if (state === 'paused') {
+    text('PAUSED', cx, head, 56, CYAN, 'center', 22);
+    if (pauseReason !== 'Paused') text(pauseReason, cx, head + 40, 18, '#fff', 'center', 0);
+    if (blink()) text('TAP TO RESUME', cx, below(0.35), 24, ORANGE);
+  }
+  if (state === 'dead') {
+    text('DEREZZED', cx, head, 60, RED, 'center', 24);
+    text(mode === 'norez' ? 'No Rez run over at level ' + level : 'Reached level ' + level, cx, head + 42, 20, '#fff', 'center', 0);
+    if (mode === 'norez') drawButtons(buttons());
+    else {
+      if (stateTime > 0.5 && blink()) text('TAP TO RETRY LEVEL ' + level, cx, floor + 60, 24, ORANGE);
+      const mb = menuBtn();
+      ctx.globalAlpha = stateTime > 0.5 ? 1 : 0.4;
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(mb.x, mb.y, mb.w, mb.h);
+      ctx.strokeStyle = CYAN; ctx.lineWidth = 1.5; ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
+      text('MENU', mb.x + mb.w / 2, mb.y + 37, 20, CYAN, 'center', 8);
+      ctx.globalAlpha = 1;
+      text('R restarts from level 1', cx, mb.y + mb.h + 32, 14, 'rgba(255,255,255,0.6)', 'center', 0);
+    }
+  }
+  ctx.restore();
+}
+
 function drawOverlay() {
+  if (ui.tall) { drawOverlayTall(); return; }
   const UW = ui.UW, cx = UW / 2, tall = ui.tall;
   ctx.save(); ctx.translate(0, uiTop()); ctx.scale(ui.z, ui.z);
   if (state === 'title') {
