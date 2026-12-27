@@ -6,7 +6,7 @@
 <title>Neon Runner</title>
 <style>
   :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #02040a; color: #ecf9fb; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; min-height: 100%; }
   body { background: #02040a; }
   #app { height: 100vh; height: 100dvh; min-height: 320px; display: flex; flex-direction: column;
@@ -15,10 +15,10 @@
   .toolbar, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .toolbar { justify-content: space-between; }
   .brand { color: #00f0ff; font-weight: 850; font-size: clamp(15px, 3.4vw, 20px); letter-spacing: .09em; }
-  .actions { display:flex; flex-wrap:wrap; gap:6px; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
   button, select { font: inherit; font-weight: 650; color: #eafaff; background: #10232c;
     border: 1px solid #286471; border-radius: 8px; min-height: 44px; padding: 8px 12px; cursor: pointer; }
-  button:hover:not(:disabled) { background: #18414b; }
+  @media (hover: hover) { button:hover:not(:disabled) { background: #18414b; } }
   button:disabled { opacity: .45; cursor: default; }
   button:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid #ffb35d; outline-offset: 2px; }
   #hud { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -27,7 +27,7 @@
   #play-area { position: relative; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center;
     overflow: hidden; isolation: isolate; border: 1px solid #14333b; border-radius: 10px; background: #050912; }
   canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; max-width:100%; max-height:100%; }
-  #play-area.playing { touch-action: none; cursor: pointer; }
+  #play-area.playing { touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #overlay { position: absolute; inset: 0; display: flex; overflow: auto; padding: clamp(8px, 2vw, 24px);
     background: rgba(2, 4, 10, .88); flex-direction: column; align-items: center; }
   #overlay[hidden], [hidden] { display: none !important; }
@@ -43,10 +43,62 @@
   .details { border:1px solid #25414a; border-radius:8px; padding:10px; display:grid; gap:8px; text-align:left; }
   .details label { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:14px; }
   .details select { max-width:100%; }
+  #overlay.title { background: radial-gradient(ellipse at 50% 40%, rgba(0,60,72,.35), rgba(2,4,10,.72) 70%); }
+  .title-screen { width: min(100%, 760px); margin: auto; display: grid; gap: clamp(10px, 2.4vh, 22px); text-align: center; }
+  #panel .logo { margin: 0; font-family: "Orbitron", "Eurostile", "Bank Gothic", "Arial Black", system-ui, sans-serif;
+    font-weight: 900; font-size: clamp(44px, 12vw, 96px); line-height: 1; letter-spacing: .12em; text-transform: uppercase;
+    color: #e9feff; text-shadow: 0 0 6px #00f0ff, 0 0 18px #00f0ff, 0 0 42px #0094a8; }
+  #panel .logo span { display: block; font-size: .42em; letter-spacing: .62em; margin-top: .25em; color: #00f0ff; text-shadow: 0 0 10px #00b8c8; }
+  .logo-line { height: 2px; width: min(70%, 420px); margin: 0 auto; background: linear-gradient(90deg, transparent, #00f0ff, transparent);
+    box-shadow: 0 0 12px #00f0ff; animation: line-pulse 2.4s ease-in-out infinite; }
+  @keyframes line-pulse { 0%, 100% { opacity: .45; transform: scaleX(.7); } 50% { opacity: 1; transform: scaleX(1); } }
+  .tagline { margin: 0; color: #9fdbe3; font-size: clamp(13px, 2.2vw, 16px); letter-spacing: .18em; text-transform: uppercase; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2vw, 18px); }
+  .mode-card { --c: #00f0ff; --glow: rgba(0,240,255,.35); position: relative; display: grid; gap: 8px; justify-items: center;
+    padding: clamp(14px, 3vh, 26px) 14px; min-height: 0; border: 2px solid var(--c); border-radius: 14px; color: #fff;
+    background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.55)); box-shadow: 0 0 0 transparent;
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease; text-transform: uppercase; }
+  .mode-card.norez { --c: #ff2a4d; --glow: rgba(255,42,77,.4); }
+  .mode-card:focus-visible, .mode-card.selected { box-shadow: 0 0 22px var(--glow), inset 0 0 18px var(--glow); outline: none; }
+  @media (hover: hover) { .mode-card:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 0 26px var(--glow), inset 0 0 18px var(--glow);
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.5)); } }
+  .mode-card .key { position: absolute; top: 8px; left: 10px; font-size: 11px; color: var(--c); opacity: .75; letter-spacing: .1em; }
+  .mode-card .icon { width: 88px; height: 55px; }
+  .mode-card .name { font-family: "Orbitron", "Eurostile", "Arial Black", system-ui, sans-serif; font-weight: 900;
+    font-size: clamp(22px, 4.4vw, 34px); letter-spacing: .1em; color: var(--c); text-shadow: 0 0 12px var(--c); }
+  .mode-card .rule { font-size: 13px; font-weight: 500; color: #d6eef2; text-transform: none; letter-spacing: .02em; }
+  .mode-card .best { font-size: 12px; font-weight: 600; color: var(--c); border: 1px solid var(--c); border-radius: 999px; padding: 3px 10px; letter-spacing: .12em; }
+  .continue { justify-self: center; display: flex; align-items: center; gap: 12px; padding: 10px 22px; border: 1px solid #c040ff; border-radius: 999px;
+    background: rgba(70,10,110,.45); color: #f3e2ff; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .menu-actions button.continue { display: grid; grid-template-columns: auto auto; column-gap: 14px; row-gap: 2px; align-items: center; justify-content: center; text-align: left; }
+  .continue::before { content: ""; grid-row: span 2; border-left: 12px solid #c040ff; border-top: 8px solid transparent; border-bottom: 8px solid transparent;
+    filter: drop-shadow(0 0 6px #c040ff); }
+  .continue small { font-weight: 500; color: #d9b8f5; letter-spacing: .04em; text-transform: none; }
+  @media (hover: hover) { .continue:hover { background: rgba(110,20,160,.55); box-shadow: 0 0 18px rgba(192,64,255,.5); } }
+  .hint { margin: 0; color: #8fb3bb; font-size: 13px; }
+  .hint kbd { font: inherit; font-weight: 700; color: #dffcff; border: 1px solid #2f6a76; border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; margin: 0 2px; }
+  .hint .touch { display: none; }
+  @media (hover: none) and (pointer: coarse) { .hint .keys, .mode-card .key { display: none; } .hint .touch { display: inline; } }
+  .records { justify-self: center; width: min(100%, 520px); text-align: left; color: #b8cbd2; font-size: 13px; }
+  .records summary { cursor: pointer; text-align: center; color: #7fb6c0; letter-spacing: .14em; text-transform: uppercase; font-size: 12px;
+    min-height: 44px; display: flex; align-items: center; justify-content: center; list-style: none; }
+  .records summary::-webkit-details-marker { display: none; }
+  .records[open] summary { color: #00f0ff; }
+  .records .details { margin-top: 4px; background: rgba(2,8,14,.85); }
+  .records .details p { margin: 0; }
+  @media (max-width: 520px) { .modes { grid-template-columns: 1fr; } .mode-card { grid-template-columns: auto 1fr; justify-items: start; text-align: left; column-gap: 14px; }
+    .mode-card .icon { grid-row: span 3; align-self: center; } .mode-card .key { display: none; } }
+  @media (orientation:landscape) and (max-height:480px) { .title-screen { gap: 8px; } #panel .logo { font-size: clamp(30px, 11vh, 52px); }
+    .mode-card { padding: 10px; gap: 4px; } .mode-card .icon { display: none; } .tagline { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .logo-line { animation: none; } .mode-card { transition: none; } }
   #intro { position: absolute; top: 12%; left: 0; right: 0; text-align: center; pointer-events:none; font-weight: 850;
     font-size: clamp(20px,4vw,36px); color: #00f0ff; text-shadow: 0 0 12px #008a93; }
   .controls { justify-content: space-between; }
-  #jump-btn { flex:1; min-height: 48px; background: #005966; border-color: #00e5f0; touch-action: none; }
+  #jump-btn { flex:1; min-height: 48px; background: #005966; border-color: #00e5f0; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* The jump control must not change look on press: no hover tint, no focus ring. */
+  #jump-btn:hover, #jump-btn:active, #jump-btn:focus, #jump-btn:focus-visible { background: #005966; outline: none; }
+  [tabindex="-1"]:focus { outline: none; }
   #status { font-size: 13px; color:#a9c6ce; min-width:0; overflow-wrap:anywhere; }
   #status:empty { display:none; }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; clip:rect(0,0,0,0); overflow:hidden; white-space:nowrap; }
@@ -578,7 +630,7 @@ function action(label, sub, act, style = '') { return { label, sub, act, style }
 function buttons() {
   if (state === 'title') {
     const bs = [
-      action(saved.checkpoint ? 'New Normal' : 'Normal', saved.checkpoint ? 'Starts over; replaces checkpoint' : 'Retry each level', () => startMode('normal'), 'primary'),
+      action('Normal', saved.checkpoint ? 'New run from level 1' : 'Retry each level', () => startMode('normal'), 'primary'),
       action('No Rez', 'One life per run', () => startMode('norez'), 'danger'),
     ];
     if (saved.checkpoint) bs.push(action('Continue Normal', 'Level ' + saved.checkpoint.level + ' · ' + saved.checkpoint.score + ' points', continueNormal));
@@ -605,22 +657,101 @@ function appendText(parent, tag, text, className) {
   if (className) el.className = className;
   parent.append(el); return el;
 }
+const SVG_NS = 'http://www.w3.org/2000/svg';
+// Small line-art icons for the mode cards. Built from fixed shapes, no user data.
+function modeIcon(kind) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 64 40'); svg.setAttribute('class', 'icon'); svg.setAttribute('aria-hidden', 'true');
+  const add = (tag, attrs) => { const el = document.createElementNS(SVG_NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); svg.append(el); };
+  const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  add('line', { x1: 2, y1: 36, x2: 62, y2: 36, ...stroke, 'stroke-width': 2 });
+  if (kind === 'normal') {
+    add('rect', { x: 10, y: 18, width: 16, height: 16, ...stroke });
+    add('path', { d: 'M38 30 a10 10 0 1 0 2 -12', ...stroke });
+    add('path', { d: 'M38 12 l2 6 l-6 1', ...stroke });
+  } else {
+    add('rect', { x: 10, y: 18, width: 16, height: 16, ...stroke });
+    for (const [x, y] of [[34, 20], [40, 14], [46, 24], [52, 12], [44, 32], [56, 28]]) add('rect', { x, y, width: 4, height: 4, fill: 'currentColor' });
+  }
+  return svg;
+}
+
+function renderTitle(bs) {
+  overlay.classList.add('title');
+  const screen = appendText(panel, 'div', '', 'title-screen');
+  const logo = appendText(screen, 'h1', 'Neon', 'logo'); appendText(logo, 'span', 'Runner');
+  logo.setAttribute('aria-label', 'Neon Runner'); logo.tabIndex = -1;
+  appendText(screen, 'div', '', 'logo-line');
+  appendText(screen, 'p', 'Jump the grid. Don\u2019t get derezzed.', 'tagline');
+  const list = appendText(screen, 'div', '', 'menu-actions modes');
+  const cards = [
+    { kind: 'normal', key: '1', rule: 'Retry each level you fail', best: best.normal },
+    { kind: 'norez', key: '2', rule: 'One life. Fall and the run is over.', best: best.norez },
+  ];
+  bs.forEach((b, i) => {
+    let button;
+    if (i < 2) {
+      const c = cards[i];
+      button = appendText(list, 'button', '', 'mode-card ' + c.kind);
+      button.style.color = c.kind === 'normal' ? CYAN : RED;   // icon colour
+      appendText(button, 'span', 'Press ' + c.key, 'key').setAttribute('aria-hidden', 'true');
+      button.append(modeIcon(c.kind));
+      appendText(button, 'span', b.label, 'name');
+      appendText(button, 'span', c.rule, 'rule');
+      appendText(button, 'span', c.best ? 'Best level ' + c.best : 'No record yet', 'best');
+    } else {
+      button = appendText(list, 'button', '', 'continue');
+      appendText(button, 'span', b.label); appendText(button, 'small', b.sub);
+      button.style.gridColumn = '1 / -1'; button.style.order = '-1';
+    }
+    button.type = 'button';
+    button.addEventListener('click', () => { sel = i; activate(b); });
+  });
+  const hint = appendText(screen, 'p', '', 'hint');
+  const keys = appendText(hint, 'span', '', 'keys');
+  keys.append('Jump with '); appendText(keys, 'kbd', 'Space'); keys.append(' or click \u00b7 ');
+  appendText(keys, 'kbd', 'P'); keys.append(' pause \u00b7 '); appendText(keys, 'kbd', 'Esc'); keys.append(' menu');
+  appendText(hint, 'span', 'Tap anywhere on the game to jump', 'touch');
+
+  const records = appendText(screen, 'details', '', 'records');
+  appendText(records, 'summary', 'Records \u00b7 achievements \u00b7 runner colour');
+  const detail = appendText(records, 'div', '', 'details');
+  appendText(detail, 'p', 'Normal: best level ' + best.normal + ', best score ' + saved.records.normal.bestScore);
+  appendText(detail, 'p', 'No Rez: best level ' + best.norez + ', best score ' + saved.records.norez.bestScore);
+  appendText(detail, 'p', 'Achievements ' + ACHIEVEMENTS.filter(x => x.unlocked()).length + '/' + ACHIEVEMENTS.length + ': ' +
+    ACHIEVEMENTS.map(x => x.name + (x.unlocked() ? ' (done)' : '')).join(', '));
+  appendText(detail, 'p', saved.stats.clears + ' level clears, ' + saved.stats.attempts + ' attempts. Scoring: 10 points per hazard, 100 per level.');
+  const label = appendText(detail, 'label', 'Runner colour');
+  const select = document.createElement('select'); select.setAttribute('aria-label', 'Runner colour');
+  for (const c of COSMETICS) {
+    const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.label;
+    opt.disabled = !c.available(); select.append(opt);
+  }
+  select.value = COSMETICS.some(c => c.id === saved.cosmetic && c.available()) ? saved.cosmetic : 'cyan';
+  select.addEventListener('change', () => {
+    if (COSMETICS.some(c => c.id === select.value && c.available())) { saved.cosmetic = select.value; persist(); }
+  });
+  label.append(select);
+  logo.focus?.({preventScroll:true});
+}
+
 function renderMenu() {
   panel.replaceChildren();
+  overlay.classList.remove('title');
   const bs = buttons();
   overlay.hidden = !bs; if (!bs) return;
   sel = Math.min(sel, bs.length - 1);
-  const heading = appendText(panel, state === 'title' ? 'h1' : 'h2',
-    state === 'title' ? 'Choose your run' : state === 'dead' ? 'Derezzed' : state === 'complete' ? 'Level ' + level + ' complete' : 'Paused');
+  panel.style.width = state === 'title' ? 'min(100%, 760px)' : '';
+  if (state === 'title') { renderTitle(bs); return; }
+  const heading = appendText(panel, 'h2',
+    state === 'dead' ? 'Derezzed' : state === 'complete' ? 'Level ' + level + ' complete' : 'Paused');
   heading.tabIndex = -1;
-  if (state === 'title') {
-    appendText(panel, 'p', 'Jump over barriers, cross pits and land on platforms. Every level is one second longer and faster.');
-  } else if (state === 'paused') {
+  if (state === 'paused') {
     appendText(panel, 'p', pauseReason + '. Your run is frozen until you resume.');
   } else {
-    appendText(panel, 'p', state === 'dead' ? deathReason + ' · Reached level ' + level : 'Level cleared · Next: ' + levelDuration(level + 1) + ' seconds',
+    appendText(panel, 'p', state === 'dead' ? deathReason + ' \u00b7 Reached level ' + level : 'Level cleared \u00b7 Next: ' + levelDuration(level + 1) + ' seconds',
       'summary');
-    appendText(panel, 'p', score() + ' points · ' + levelHazards + ' hazards cleared · Attempt ' + attempt);
+    appendText(panel, 'p', score() + ' points \u00b7 ' + levelHazards + ' hazards cleared \u00b7 Attempt ' + attempt);
   }
   const list = appendText(panel, 'div', '', 'menu-actions');
   bs.forEach((b, i) => {
@@ -629,27 +760,6 @@ function renderMenu() {
     button.addEventListener('click', () => { sel = i; activate(b); });
     button.disabled = !menuReady();
   });
-  if (state === 'title') {
-    const detail = appendText(panel, 'div', '', 'details');
-    appendText(detail, 'p', 'Normal · Best level ' + best.normal + ' · Best score ' + saved.records.normal.bestScore);
-    appendText(detail, 'p', 'No Rez · Best level ' + best.norez + ' · Best score ' + saved.records.norez.bestScore);
-    appendText(detail, 'p', 'Achievements: ' + ACHIEVEMENTS.filter(a => a.unlocked()).length + '/' + ACHIEVEMENTS.length +
-      ' · ' + saved.stats.clears + ' level clears · ' + saved.stats.attempts + ' attempts');
-    appendText(detail, 'p', ACHIEVEMENTS.map(a => (a.unlocked() ? '✓ ' : '○ ') + a.name).join('   '));
-    const label = appendText(detail, 'label', 'Runner colour');
-    const select = document.createElement('select'); select.setAttribute('aria-label', 'Runner colour');
-    for (const c of COSMETICS) {
-      const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.label;
-      opt.disabled = !c.available(); select.append(opt);
-    }
-    select.value = COSMETICS.some(c => c.id === saved.cosmetic && c.available()) ? saved.cosmetic : 'cyan';
-    select.addEventListener('change', () => {
-      if (COSMETICS.some(c => c.id === select.value && c.available())) { saved.cosmetic = select.value; persist(); }
-    });
-    label.append(select);
-    appendText(panel, 'p', '10 points per hazard + 100 per level. Points are saved when a level is cleared.');
-    appendText(panel, 'p', 'Space / ↑ / W to jump · 1 or 2 to select a mode · P to pause · Esc to menu');
-  }
   heading.focus?.({preventScroll:true});
 }
 function setText(el, value) { if (el.textContent !== value) el.textContent = value; }
@@ -673,6 +783,8 @@ function syncUI(render = false) {
   }
   pauseBtn.disabled = !(playing || paused); setText(pauseBtn, paused ? 'Resume' : 'Pause');
   restartBtn.disabled = state === 'title'; homeBtn.disabled = state === 'title';
+  setHidden(pauseBtn, state === 'title'); setHidden(restartBtn, state === 'title'); setHidden(homeBtn, state === 'title');
+  setHidden(document.querySelector('.brand'), state === 'title');
   setText(soundBtn, audio.muted ? 'Sound off' : 'Sound on');
   setText(effectsBtn, reduced ? 'Effects low' : 'Effects full');
   if (render || lastMuted !== audio.muted) { soundBtn.setAttribute('aria-pressed', String(!audio.muted)); lastMuted = audio.muted; }

@@ -67,10 +67,16 @@ test('desktop keyboard, pause, sound, reduced motion, saved checkpoint and menu 
 test('390x844 touch portrait, rotate to landscape, jump and readable controls', {skip:!chromium}, async()=>{
   await withBrowser({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3},async p=>{
     await layout(p);
-    const menuFont=await p.getByRole('heading',{name:'Choose your run'}).evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
+    const menuFont=await p.getByRole('heading',{name:'Neon Runner'}).evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
     assert.ok(menuFont>=22);
+    // Touch screens must not flash a tap highlight on the play area or jump button.
+    assert.equal(await p.locator('#play-area').evaluate(e=>getComputedStyle(e).webkitTapHighlightColor),'rgba(0, 0, 0, 0)');
     await p.getByRole('button',{name:/Normal Retry each level/}).tap(); await waitState(p,'play');
-    await layout(p); await p.getByRole('button',{name:/Jump/}).tap(); await p.waitForFunction(()=>__game.p.feet<425);
+    await layout(p);
+    const jumpLook=()=>p.locator('#jump-btn').evaluate(e=>{const c=getComputedStyle(e);return c.backgroundColor+'|'+c.outlineStyle+'|'+c.webkitTapHighlightColor;});
+    const before=await jumpLook();
+    await p.getByRole('button',{name:/Jump/}).tap();
+    assert.equal(await jumpLook(),before,'jump button does not change look when tapped'); await p.waitForFunction(()=>__game.p.feet<425);
     await p.getByRole('button',{name:'Pause',exact:true}).tap(); await waitState(p,'paused');
     await p.setViewportSize({width:844,height:390}); await layout(p);
     await p.getByRole('button',{name:'Resume',exact:true}).first().tap(); await waitState(p,'play');
