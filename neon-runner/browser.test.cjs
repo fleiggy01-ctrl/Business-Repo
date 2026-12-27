@@ -29,69 +29,76 @@ async function withBrowser(options, fn) {
   }
 }
 const waitState=(p,s)=>p.waitForFunction(s=>window.__game.state===s,s);
-const gameSnapshot=p=>p.evaluate(()=>({state:__game.state,level:__game.level,mode:__game.mode,feet:__game.p.feet,time:__game.levelTime,score:__game.score,attempt:__game.attempt,reduced:__game.reduced}));
+const gameSnapshot=p=>p.evaluate(()=>({state:__game.state,level:__game.level,mode:__game.mode,feet:__game.p.feet,time:__game.levelTime,attempt:__game.attempt,cosmetic:__game.progress.cosmetic}));
+// The UI is drawn on the canvas; __game.uiRect gives CSS-pixel rects of its controls.
+async function tap(p, name, touch=true) {
+  const r = await p.evaluate(n=>window.__game.uiRect(n), name);
+  assert.ok(r, 'control visible: '+name);
+  if (touch) await p.touchscreen.tap(r.x+r.w/2, r.y+r.h/2); else await p.mouse.click(r.x+r.w/2, r.y+r.h/2);
+}
 async function layout(page) {
   const m=await page.evaluate(()=>{
-    const area=document.querySelector('#play-area').getBoundingClientRect(), canvas=document.querySelector('#c').getBoundingClientRect();
-    const buttons=[...document.querySelectorAll('button:not([hidden])')].filter(b=>b.getClientRects().length).map(b=>({label:b.innerText,w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height}));
-    return {w:innerWidth,h:innerHeight,scrollWidth:document.documentElement.scrollWidth,area:area.toJSON(),canvas:canvas.toJSON(),buttons};
+    const c=document.querySelector('#c').getBoundingClientRect();
+    const rects=['mute','fullscreen'].map(n=>[n,window.__game.uiRect(n)]).filter(x=>x[1]);
+    return {w:innerWidth,h:innerHeight,scrollWidth:document.documentElement.scrollWidth,canvas:c.toJSON(),rects,
+      tapHL:getComputedStyle(document.querySelector('#c')).webkitTapHighlightColor};
   });
   assert.ok(m.scrollWidth<=m.w+1, 'no horizontal overflow');
-  assert.ok(m.canvas.width<=m.area.width+1&&m.canvas.height<=m.area.height+1 && m.canvas.width>0);
-  assert.ok(Math.abs(m.canvas.width/m.canvas.height-960/540)<0.02, 'original playfield aspect ratio preserved');
-  for (const b of m.buttons) assert.ok(b.w>=44 && b.h>=44, b.label+' target is too small: '+b.w+' x '+b.h);
+  assert.ok(Math.abs(m.canvas.width-m.w)<=1 && m.canvas.left>=-0.5, 'canvas spans the full width: '+m.canvas.width+' of '+m.w);
+  assert.ok(Math.abs(m.canvas.height-m.h)<=1, 'canvas spans the full height: '+m.canvas.height+' of '+m.h);
+  assert.equal(m.tapHL,'rgba(0, 0, 0, 0)','no tap highlight flash on the canvas');
+  for (const [n,r] of m.rects) assert.ok(r.w>=40 && r.h>=40, n+' icon too small: '+r.w+' x '+r.h);
   return m;
 }
-test('desktop keyboard, pause, sound, reduced motion, saved checkpoint and menu controls', {skip:!chromium}, async()=>{
+test('desktop keyboard: modes, jump, pause, sound, menu and restart', {skip:!chromium}, async()=>{
   await withBrowser({viewport:{width:1366,height:900}},async p=>{
     await layout(p); await p.keyboard.press('Digit1'); await waitState(p,'play');
+    assert.equal((await gameSnapshot(p)).mode,'normal');
     await p.keyboard.press('Space'); await p.waitForFunction(()=>__game.p.feet<425);
-    await p.getByRole('button',{name:'Pause',exact:true}).click(); await waitState(p,'paused');
+    await p.keyboard.press('KeyP'); await waitState(p,'paused');
     const a=await gameSnapshot(p); await p.waitForTimeout(200); assert.equal((await gameSnapshot(p)).time,a.time);
-    await p.getByRole('button',{name:'Resume',exact:true}).first().click(); await waitState(p,'play');
-    await p.getByRole('button',{name:'Sound on',exact:true}).click();
-    await p.getByRole('button',{name:'Effects full',exact:true}).click();
-    await p.getByRole('button',{name:'Menu',exact:true}).click(); await waitState(p,'title');
+    await p.keyboard.press('KeyP'); await waitState(p,'play');
+    await p.keyboard.press('KeyM');
+    await p.keyboard.press('Escape'); await waitState(p,'title');
     await p.reload(); await waitState(p,'title');
-    assert.equal(await p.getByRole('button',{name:'Sound off',exact:true}).count(),1);
-    assert.equal((await gameSnapshot(p)).reduced,true);
-    await p.getByRole('button',{name:/Continue Normal/}).click(); await waitState(p,'play');
-    assert.equal((await gameSnapshot(p)).attempt,2);
-    await p.getByRole('button',{name:'Menu',exact:true}).click();
-    await p.getByRole('button',{name:/No Rez One life/}).click(); await waitState(p,'play');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('neonRunnerMuted')),'1','mute persists');
+    await p.keyboard.press('Digit2'); await waitState(p,'play');
     assert.equal((await gameSnapshot(p)).mode,'norez');
-    await p.getByRole('button',{name:'Restart',exact:true}).click(); await waitState(p,'play');
+    await p.keyboard.press('KeyR'); await waitState(p,'play');
     assert.equal((await gameSnapshot(p)).level,1);
   });
 });
-test('390x844 touch portrait, rotate to landscape, jump and readable controls', {skip:!chromium}, async()=>{
+test('390x844 touch portrait, rotate to landscape, tap to jump, fullscreen and colour picker', {skip:!chromium}, async()=>{
   await withBrowser({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3},async p=>{
-    await layout(p);
-    const menuFont=await p.getByRole('heading',{name:'Neon Runner'}).evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
-    assert.ok(menuFont>=22);
-    // Touch screens must not flash a tap highlight on the play area or jump button.
-    assert.equal(await p.locator('#play-area').evaluate(e=>getComputedStyle(e).webkitTapHighlightColor),'rgba(0, 0, 0, 0)');
-    await p.getByRole('button',{name:/Normal Retry each level/}).tap(); await waitState(p,'play');
-    await layout(p);
-    const jumpLook=()=>p.locator('#jump-btn').evaluate(e=>{const c=getComputedStyle(e);return c.backgroundColor+'|'+c.outlineStyle+'|'+c.webkitTapHighlightColor;});
-    const before=await jumpLook();
-    await p.getByRole('button',{name:/Jump/}).tap();
-    assert.equal(await jumpLook(),before,'jump button does not change look when tapped'); await p.waitForFunction(()=>__game.p.feet<425);
-    await p.getByRole('button',{name:'Pause',exact:true}).tap(); await waitState(p,'paused');
-    await p.setViewportSize({width:844,height:390}); await layout(p);
-    await p.getByRole('button',{name:'Resume',exact:true}).first().tap(); await waitState(p,'play');
-    // Touching the play area (including space outside the canvas) also jumps.
+    await p.evaluate(()=>localStorage.setItem('neonRunnerProgressV2',JSON.stringify({records:{normal:{reached:6,completed:5,bestScore:0},norez:{reached:0,completed:0,bestScore:0}},stats:{attempts:1,clears:5,hazards:0,firstTry:0},cosmetic:'cyan'})));
+    await p.reload(); await waitState(p,'title'); await layout(p);
+    await tap(p,'colour'); assert.equal((await gameSnapshot(p)).cosmetic,'violet');
+    await tap(p,'colour'); assert.equal((await gameSnapshot(p)).cosmetic,'amber');
+    await tap(p,'colour'); assert.equal((await gameSnapshot(p)).cosmetic,'cyan','locked mint colour is skipped');
+    await tap(p,0); await waitState(p,'play'); await layout(p);
     await p.waitForFunction(()=>__game.p.grounded);
-    await p.locator('#play-area').tap(); await p.waitForFunction(()=>__game.p.feet<425);
-    await p.getByRole('button',{name:'Menu',exact:true}).tap(); await waitState(p,'title'); await layout(p);
+    await p.touchscreen.tap(195,300); await p.waitForFunction(()=>__game.p.feet<425);
+    await p.setViewportSize({width:844,height:390});
+    await p.waitForFunction(()=>Math.abs(document.querySelector('#c').getBoundingClientRect().width-innerWidth)<=1); await layout(p);
+    await p.waitForFunction(()=>__game.p.grounded);
+    await p.touchscreen.tap(400,200); await p.waitForFunction(()=>__game.p.feet<425);
+    if (await p.evaluate(()=>!!window.__game.uiRect('fullscreen'))) {
+      await tap(p,'fullscreen');
+      await p.waitForFunction(()=>!!document.fullscreenElement);
+      await p.waitForTimeout(200); await layout(p);
+      await p.keyboard.press('KeyF'); await p.waitForFunction(()=>!document.fullscreenElement);
+    }
+    assert.equal((await gameSnapshot(p)).state,'play','icon taps do not jump or change state');
   });
 });
-test('small 320px portrait scrollable menu and storage-restricted startup', {skip:!chromium}, async()=>{
+test('small 320px portrait: death, MENU button and storage-restricted startup', {skip:!chromium}, async()=>{
   await withBrowser({viewport:{width:320,height:568},isMobile:true,hasTouch:true},async p=>{
     await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError')}}));
     await p.reload(); await waitState(p,'title'); await layout(p);
-    await p.getByRole('button',{name:/Normal Retry each level/}).tap(); await waitState(p,'play');
-    assert.match(await p.locator('#status').innerText(),/session only/);
-    await p.getByRole('button',{name:'Pause',exact:true}).tap(); await waitState(p,'paused');
+    await tap(p,0); await waitState(p,'play');
+    await waitState(p,'dead'); await p.waitForTimeout(600);
+    const menu=await p.evaluate(()=>window.__game.uiRect('menu'));
+    assert.ok(menu.w>=44 && menu.h>=30, 'MENU button size '+menu.w+' x '+menu.h);
+    await tap(p,'menu'); await waitState(p,'title');
   });
 });

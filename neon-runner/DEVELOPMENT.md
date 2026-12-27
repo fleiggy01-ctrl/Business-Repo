@@ -9,7 +9,7 @@ This branch fixes the audit's technical defects, adds responsive mobile/keyboard
 - Normal checkpoints save the start of the current/next level, including banked score and attempt count; they do not resume mid-jump. No Rez deliberately has no resume checkpoint. Choosing Normal when a checkpoint exists, or switching from No Rez to Normal replaces the existing Normal checkpoint.
 - Score: 10 points per fully cleared hazard (platforms are not counted separately), 100 per level. Only cleared levels bank points; retrying cannot farm banked points. Best scores are separate by mode, as are highest reached/cleared levels. Existing legacy best levels are carried forward; clear/score records start fresh because prior data cannot establish them.
 - Five achievements and three unlockable non-gameplay runner colours; records are local to this browser, not shared across devices. No online leaderboard.
-- Responsive DOM menus and HUD, native accessible buttons, larger touch targets, tap-anywhere play area, explicit pause/resume/restart/menu/fullscreen (where supported), reduced visual effects, and automatic pause on blur or visibility loss. The game world retains 960×540 logical dimensions to preserve gameplay and reaction time. Portrait uses a letterboxed world and large tap target; landscape gives a larger game view.
+- UI: the DOM menus, toolbar and HUD from this branch were later replaced by the PR #7 canvas-drawn screens (title, HUD, death, complete), plus a canvas pause screen, fullscreen icon (F) and runner-colour button (C). The canvas fills the window width in both orientations; the world stays 960 logical px wide (same reaction distance), and its view height follows the screen. Automatic pause on blur or visibility loss is kept. Score, checkpoints and the reduced-effects preference are still tracked and saved but no longer shown or controllable on screen; reduced effects follows the OS reduced-motion setting.
 
 ## Regression tests
 
@@ -25,6 +25,6 @@ Optional browser smoke tests (Node 22+; Chromium, Playwright):
     npx playwright install chromium
     node --test neon-runner/browser.test.cjs
 
-For an installed executable set `CHROMIUM_PATH`. The suite starts an isolated localhost server. It covers desktop keyboard, menus, sound/FX persistence, checkpoints, portrait touch, orientation change, landscape, 320px narrow viewport, blocked storage, touch target sizes and no uncaught page errors. Physical iOS/Android testing and listening to audio are still recommended before release.
+For an installed executable set `CHROMIUM_PATH`. The suite starts an isolated localhost server. It covers desktop keyboard (modes, jump, pause, mute persistence, Esc, R), portrait touch, rotation to landscape, full-width canvas, tap highlight off, fullscreen toggle, the colour picker, the 320px viewport with blocked storage, the MENU button and no uncaught page errors. Physical iOS/Android testing and listening to audio are still recommended before release.
 
 Local verification: all ten dependency-free tests passed. The workspace's Chromium launcher lacked its binary; the browser suite could not be executed locally. It is included in CI for a browser-enabled runner. Do not claim the browser suite passed until the run result confirms it.

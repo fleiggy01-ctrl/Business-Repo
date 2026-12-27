@@ -19,6 +19,10 @@
 | R13 | Title screen to choose between Normal and No Rez | Mode menu (§2) |
 | R14 | Normal: the game as before | Normal mode (§2) |
 | R15 | No Rez: on death, choose restarting from level 1 or playing Normal | No Rez death menu (§2) |
+| R16 | Title and in-game screens look as they did after PR #7 | Canvas-drawn screens (§2, §8) |
+| R17 | Fullscreen mode | Fullscreen icon and F key (§7) |
+| R18 | Game fills the screen width in portrait and landscape | Width-filling layout (§7) |
+| R19 | Runner colour can be changed once unlocked | Title-screen colour button (§2) |
 
 Assumptions (not specified in the request):
 - Single player, one file, no build step, no external assets. Audio is synthesized in code.
@@ -37,15 +41,13 @@ The title screen shows two mode buttons.
 
 ### Title screen
 
-Layout, top to bottom, over the scrolling grid (the overlay is semi-transparent so the game world shows through):
-- **Logo:** "NEON" in large glowing white-cyan letters, "RUNNER" spaced out below, and a pulsing light line.
-- **Tagline:** "Jump the grid. Don't get derezzed."
-- **Continue Normal:** a purple pill above the cards. It only appears when a Normal checkpoint exists, and shows the level and points.
-- **Mode cards:** two large cards, cyan Normal and red No Rez. Each card has a small line-art icon (a cube with a retry arrow, or a cube breaking into pixels), the mode name, a one-line rule and the best level reached. On desktop each card shows its key (1 or 2). On phones under 520 px wide the cards stack, with the icon on the left.
-- **Controls hint:** key chips (Space, P, Esc) on devices with a mouse, or "Tap anywhere on the game to jump" on touch screens.
-- **Records:** a collapsed "Records, achievements, runner colour" section, holding the best scores, achievements, stats and the runner colour picker.
+Drawn on the canvas in the PR #7 style, over the scrolling grid: "NEON RUNNER" in glowing cyan, "TAP / CLICK / SPACE to jump", a blinking "CHOOSE A MODE", and two outlined buttons (cyan NORMAL, red NO REZ) with the death rule and best level. Below them:
+- **Runner colour:** once at least one extra colour is unlocked, a "RUNNER: <colour>" button cycles through the unlocked colours (tap it, or press C). Before that, a hint says "Clear level 1 to unlock runner colours".
+- **Hints:** one line on the rules and one on the keys (arrows + Space, 1 / 2, P, F, M, C).
 
-The in-game toolbar buttons (Pause, Restart, Menu) are hidden on the title screen instead of shown disabled. Sound, Effects and Fullscreen stay visible.
+Colour unlocks (from the achievements added in PR #8): Violet for clearing level 1, Amber for clearing level 5, Mint for 100 hazards cleared. The level-complete screen announces a colour the moment it unlocks.
+
+Fullscreen and sound icons sit in the bottom-right corner on every screen.
 
 | Mode | On death |
 |------|----------|
@@ -181,7 +183,12 @@ Design choices:
 
 ## 7. Rendering and Display
 
-- Logical resolution 960 x 540, scaled to fit the window with letterboxing and device pixel ratio.
+- The canvas fills the whole window, width and height, in both orientations. The world is always 960 logical px wide, so the distance you can see ahead is the same on every device. The logical view height follows the screen's aspect ratio (`VH = 960 x height / width`, at least 400).
+- The 540 px tall world band sits inside the view. With spare height (portrait, square windows) three quarters of the extra space goes above the world and a quarter below; the sky and floor grid extend to fill it. On short landscape screens the empty top of the sky is cropped instead (the jump apex and the HUD stay visible).
+- In portrait (view height over 760) menus stack vertically and the UI is zoomed up to 1.9x so text stays readable; menus sit just above the floor line, and the HUD sits at the top of the world band during play. Landscape uses the original layout, shrunk slightly on short screens.
+- Screens wider than 960:400 (rare) keep the minimum height and get thin side bars.
+- Corner icons are scaled so they are at least about 40 CSS px on any screen.
+- **Fullscreen:** the bracket icon (or F) toggles fullscreen through the Fullscreen API, with the webkit-prefixed fallback. The icon is hidden where the API is missing, which includes iPhone Safari; there, "Add to Home Screen" runs the game without browser bars (the page sets the standalone web-app meta tags).
 - `touch-action: none` on the canvas prevents scrolling and zooming while tapping.
 - Effects use canvas `shadowBlur` for glow. Particles are small squares on jump, landing, level completion and death. A short screen shake plays on death.
 
@@ -194,8 +201,8 @@ Design choices:
 | Player | Cyan outlined cube with a white visor and a light-ribbon trail |
 | Hazards | Orange outlined barriers and moving blocks (with a dashed rail showing their range), red spike strips. All deadly. |
 | Platforms | Purple outlined ledges (safe to land on), purple landing sparks |
-| Text | Glowing heavy uppercase for the logo and mode names. "DEREZZED" on death. |
-| Touch feedback | None on the play area or Jump button. The browser tap highlight, hover tint and focus ring are turned off for them, because each one flashes on every jump. Menu buttons keep their hover and keyboard focus styles. |
+| Text | Monospace, glowing. "DEREZZED" on death. |
+| Touch feedback | None. The whole UI is on the canvas, and the canvas has the browser tap highlight turned off, so tapping to jump never flashes. |
 | HUD | Level (left), time remaining (right), speed % and best level (center), progress bar |
 
 Palette: cyan `#00f0ff` (player, floor), orange `#ff8a1f` (barriers), purple `#c040ff` (platforms), red `#ff2a4d` (pit edges, death), white.
@@ -285,6 +292,8 @@ Done:
 - Game modes, headless (23 checks): mode buttons by tap and keyboard, taps outside buttons ignored, the 0.5 s death delay, Normal retry, No Rez RESTART and PLAY NORMAL, separate best levels, R and Esc. MENU button (8 checks): returns to the title after the 0.5 s delay, ignored during play and on the No Rez screen, and taps elsewhere still retry.
 
 - Title screen and jump flash, in headless Chromium: the title screen at 1280x760, 390x844, 844x390 and 320x568 shows no overflow, and every button and the records toggle is at least 44 px. In phone emulation, average play-area brightness stayed at 12/255 after a tap, where it previously jumped to 68 for about four frames. The browser smoke suite (3 tests) passed.
+
+- PR #7 look restored (headless Chromium): canvas fills the window exactly at 1280x720, 844x390, 390x844 and 320x568; title, play, both death screens and pause checked by screenshot; colour picker cycles only unlocked colours; fullscreen enters and exits; corner icons are at least 40 CSS px. Browser suite 3/3, physics suite 11/11.
 
 Not yet done:
 - Visual check in a real browser and on a touch device.
