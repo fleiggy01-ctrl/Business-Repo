@@ -177,15 +177,22 @@ test('speed/duration formulas and spawn geometry hold across 500 levels / 6000 g
         if(o.type==='spike') assert.ok(n>=10);
         if(o.type==='mover') assert.ok(n>=15);
         if(o.type==='plat') assert.ok(n>=5);  // new obstacle type every 5 levels
+        if(o.type==='laser') { assert.ok(n>=20); assert.ok(o.w>=220, 'laser too long to jump over'); }
+        if(o.type==='cycle') assert.ok(n>=25);
+        if(o.type==='pad') assert.ok(n>=30);
+        if(o.type==='trap') { assert.ok(n>=35); near(o.w,340*.34); }
+        if(o.type==='chaser') { assert.ok(n>=40); assert.ok(o.x+o.w < 200, 'chaser starts behind the runner'); }
         if(o.type==='gap') near(o.w,340*(obs.length===2?.58:.34)); // jump lengths are fixed px now
-        if(o.type==='bar' && obs.length===2 && o===obs[1]) near(o.x-(obs[0].x+obs[0].w),35); // double-barrier gap
-        used=Math.max(used,o.x+o.w-1000);
+        if(o.type==='bar' && obs.length===2 && o===obs[1] && obs[0].type==='bar') near(o.x-(obs[0].x+obs[0].w),35); // double-barrier gap
+        if(o.tall) assert.ok(o.h>130, 'boost wall is taller than a normal jump');
+        // light cycles spawn further out but count from where a normal obstacle would spawn
+        used=Math.max(used,(o.type==='cycle'?1000:o.x)+o.w-1000);
       }
       const rest=(h.t.spawnIn-used)/speed, minimum=Math.max(.62,1.15-.04*n);
       assert.ok(rest>=minimum-1e-8 && rest<=minimum+.4+1e-8);
     }
   }
-  assert.deepEqual([...seen].sort(),['bar','gap','mover','plat','spike']);
+  assert.deepEqual([...seen].sort(),['bar','chaser','cycle','gap','laser','mover','pad','plat','spike','trap']);
 });
 test('clearing a level announces newly unlocked runner colours once', () => {
   const h = create(); emptyRun(h); complete(h);
@@ -228,11 +235,78 @@ test('a fixed-size barrier gets harder to time, not easier, as levels speed up',
   const s1 = slack(1), s10 = slack(10), s25 = slack(25);
   assert.ok(s1 > s10 && s10 > s25 && s25 > 0, `slack ${s1} > ${s10} > ${s25} > 0`);
 });
-test('a new obstacle type is introduced every 5 levels: platforms 5, spikes 10, moving blocks 15', () => {
+test('a new obstacle type every 5 levels: 5 platforms, 10 spikes, 15 moving blocks, 20 lasers, 25 cycles, 30 boost pads, 35 traps, 40 chasers', () => {
   const types = lv => { const h = create({ seed: 4242 + lv }); emptyRun(h, lv); const seen = new Set();
     for (let i = 0; i < 400; i++) { h.t.obstacles = []; h.t.spawn(); for (const o of h.g.obstacles) seen.add(o.type); } return seen; };
-  for (const [type, first] of [['plat', 5], ['spike', 10], ['mover', 15]]) {
+  for (const [type, first] of [['plat', 5], ['spike', 10], ['mover', 15], ['laser', 20], ['cycle', 25], ['pad', 30], ['trap', 35], ['chaser', 40]]) {
     assert.equal(types(first - 1).has(type), false, type + ' must not appear before level ' + first);
     assert.equal(types(first).has(type), true, type + ' appears on level ' + first);
+  }
+});
+
+// Play one pattern from far away with a single tap at `tapAt` seconds (or no tap).
+function playPattern(level, obstacles, tapAt) {
+  const h = create(); emptyRun(h, level);
+  h.t.obstacles = obstacles;
+  let t = 0, tapped = false;
+  for (let i = 0; i < 300; i++) {
+    if (tapAt !== null && !tapped && t >= tapAt) { h.t.press(); tapped = true; }
+    step(h, 1); t += 1 / 60;
+    if (h.g.state === 'dead') return h.t.deathReason;
+  }
+  return 'alive';
+}
+const taps = () => { const a = []; for (let t = 0; t < 2.5; t += 1 / 30) a.push(t); return a; };
+test('laser: running under is safe, any jump into it is fatal', () => {
+  for (const lv of [20, 30, 40]) {
+    const sp = create().g.levelSpeed(lv), laser = () => [{ type: 'laser', x: 213 + sp * 1.0, w: 221 }];
+    assert.equal(playPattern(lv, laser(), null), 'alive', 'stay low at level ' + lv);
+    // any jump that is in the air while the beam passes hits it (airtime 0.62 s x 340 / speed)
+    const air = 0.62 * 340 / sp, passing = taps().filter(t => t > 1.0 - air * 0.8 && t < 1.0 + 221 / sp - 0.1);
+    assert.ok(passing.every(t => playPattern(lv, laser(), t) === 'Hit a laser'), 'no jump clears the laser at level ' + lv);
+  }
+});
+test('light cycle: must be jumped, and a well-timed jump clears it', () => {
+  for (const lv of [25, 30, 40]) {
+    const sp = create().g.levelSpeed(lv), cyc = () => [{ type: 'cycle', x: 200 + 1.6 * 900, w: 60, h: 18 }];
+    assert.equal(playPattern(lv, cyc(), null), 'Hit a light cycle');
+    assert.ok(taps().some(t => playPattern(lv, cyc(), t) === 'alive'), 'some jump clears the cycle at level ' + lv);
+  }
+});
+test('boost pad: running onto it clears the tall wall; jumping first does not', () => {
+  for (const lv of [30, 35, 45]) {
+    const h = create(); emptyRun(h, lv); const sp = h.g.levelSpeed(lv), ph = h.g.phys;
+    const x = 213 + sp * 1.0, apex = sp * ph.boostV / ph.gravity;
+    const pattern = () => [{ type: 'pad', x, w: 44 }, { type: 'bar', x: x + apex - 13, w: 26, h: 150, tall: true }];
+    assert.equal(playPattern(lv, pattern(), null), 'alive', 'no tap clears the wall at level ' + lv);
+    // in the air when reaching the pad (and too early for the input buffer to save it)
+    const air = 0.62 * 340 / sp, arrive = (x - 200) / sp;
+    const fine = []; for (let t = arrive - air + 0.05; t < arrive - 0.13; t += 1 / 240) fine.push(t);  // earlier taps land on the pad and boost
+    const before = fine;
+    assert.ok(before.length > 0);
+    assert.ok(before.every(t => playPattern(lv, pattern(), t) !== 'alive'), 'jumping before the pad fails at level ' + lv);
+  }
+});
+test('trap floor: looks solid until 0.55 s out, then must be jumped like a pit', () => {
+  for (const lv of [35, 40]) {
+    const h = create(); emptyRun(h, lv); const sp = h.g.levelSpeed(lv);
+    const trap = { type: 'trap', x: 213 + sp * 1.0, w: 115.6, open: false, openT: 0 };
+    h.t.obstacles = [trap];
+    let openedAt = null, t = 0;
+    for (let i = 0; i < 120 && openedAt === null; i++) { step(h, 1); t += 1 / 60; if (trap.open) openedAt = t; }
+    near(openedAt, 1.0 - 0.55, 1 / 60 + 1e-6);
+    const fresh = () => [{ type: 'trap', x: 213 + sp * 1.0, w: 115.6, open: false, openT: 0 }];
+    assert.equal(playPattern(lv, fresh(), null), 'Missed the floor');
+    assert.ok(taps().filter(t => t > 0.45).some(t => playPattern(lv, fresh(), t) === 'alive'), 'a jump after it opens clears it at level ' + lv);
+  }
+});
+test('chaser: comes from behind, must be jumped, and a well-timed jump clears it', () => {
+  for (const lv of [40, 45, 50]) {
+    const sp = create().g.levelSpeed(lv), arrive = 1.0;
+    const ch = () => [{ type: 'chaser', x: 187 - sp * arrive - 44, w: 44, h: 18, vr: sp }];
+    assert.equal(playPattern(lv, ch(), null), 'Hit a chaser', 'standing still is fatal at level ' + lv);
+    const ok = taps().filter(t => playPattern(lv, ch(), t) === 'alive');
+    assert.ok(ok.length > 0, 'some jump clears the chaser at level ' + lv);
+    assert.ok(ok.every(t => t > 0.6 && t < 1.05), 'only jumps close to its arrival work at level ' + lv);
   }
 });
