@@ -1,0 +1,32 @@
+name: Neon Runner QA
+
+on:
+  pull_request:
+    paths:
+      - 'neon-runner/**'
+      - '.github/workflows/neon-runner-qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Physics and persistence regression tests
+        run: node --test neon-runner/physics.test.cjs
+      - name: Install browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/neon-runner-qa" --no-save --no-package-lock playwright@1.62.1
+          "$RUNNER_TEMP/neon-runner-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Chromium desktop and mobile smoke tests
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/neon-runner-qa/node_modules"
+          node -e "require('playwright')"
+          node --test neon-runner/browser.test.cjs
