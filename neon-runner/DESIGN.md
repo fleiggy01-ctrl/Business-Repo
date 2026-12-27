@@ -14,6 +14,7 @@
 | R8 | Moving obstacles from level 25 | Moving blocks (§4) |
 | R9 | Upbeat, copyright-free music in the Tron style | Synthesized synthwave loop (§9) |
 | R10 | Copyright-free derez sound on death | Synthesized glitch effect (§9) |
+| R11 | Light, fun jump sound in the game's style | Synthesized rising blip (§9) |
 
 Assumptions (not specified in the request):
 - Single player, one file, no build step, no external assets. Audio is synthesized in code.
@@ -186,6 +187,13 @@ Behavior:
 
 Scheduling uses a 25 ms timer that queues notes up to 120 ms ahead on the audio clock. Timing stays tight even when frames drop. If the timer stalls, the schedule jumps to the current time instead of playing a burst of late notes.
 
+### Jump sound
+A short rising blip, about 0.15 s, played on the frame the player leaves the ground:
+- A square wave sliding up a fifth, A5 to E6 (880 to 1319 Hz), in 60 ms. A5 and E6 are in the music's key, so the blip sits in tune with the track.
+- A quieter triangle wave doing the same slide an octave higher, for sparkle.
+
+It plays on actual jumps only, so taps in mid-air make no sound. A tap shortly before landing (input buffer) sounds once, when the jump happens. It is quieter than the derez sound and short enough to repeat often without tiring.
+
 ### Derez sound
 About one second long, played on death:
 - A square wave whose pitch falls in 20 jittery steps (1200 Hz down to about 40 Hz), giving a digital "breaking apart" glitch.
@@ -206,7 +214,7 @@ Done:
 - Syntax check of the inline script with Node.
 - Headless simulation: DOM and canvas stubbed, a bot reads obstacle positions and jumps. It completed 15 runs each of levels 1-4, 10-13 and 25-28, plus levels 40-41, covering every obstacle type. A bot that picks the wrong answer for moving blocks died in 5 of 5 runs, which confirms they are a real decision.
 
-- Audio, headless with a mock Web Audio API that rejects invalid values (non-finite numbers, exponential ramps to 0). Checked that music starts on the first tap, stays about 0.1 s ahead of the audio clock, stops on death, restarts on retry, and that the derez sound fires on the death frame. Also checked the speaker icon and M key toggle mute, and the icon tap doesn't jump. No errors.
+- Audio, headless with a mock Web Audio API that rejects invalid values (non-finite numbers, exponential ramps to 0). Checked that music starts on the first tap, the jump sound plays once per actual jump (including buffered jumps) and not for mid-air taps, stays about 0.1 s ahead of the audio clock, stops on death, restarts on retry, and that the derez sound fires on the death frame. Also checked the speaker icon and M key toggle mute, and the icon tap doesn't jump. No errors.
 
 Not yet done:
 - Visual check in a real browser and on a touch device.
@@ -221,4 +229,4 @@ Not yet done:
 
 ## 13. Possible Extensions (out of scope)
 
-Jump and landing sound effects, music that speeds up with level, a pause button, a score or time-based leaderboard, variable-height jump, ceiling hazards, color themes per level.
+Landing sound effect, music that speeds up with level, a pause button, a score or time-based leaderboard, variable-height jump, ceiling hazards, color themes per level.
