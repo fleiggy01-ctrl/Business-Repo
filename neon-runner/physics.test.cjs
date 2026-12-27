@@ -175,8 +175,8 @@ test('speed/duration formulas and spawn geometry hold across 500 levels / 6000 g
         seen.add(o.type);
         assert.ok(Number.isFinite(o.x) && Number.isFinite(o.w) && o.w>0);
         if(o.type==='spike') assert.ok(n>=10);
-        if(o.type==='mover') assert.ok(n>=25);
-        if(o.type==='plat') assert.ok(n>=2);
+        if(o.type==='mover') assert.ok(n>=15);
+        if(o.type==='plat') assert.ok(n>=5);  // new obstacle type every 5 levels
         if(o.type==='gap') near(o.w,340*(obs.length===2?.58:.34)); // jump lengths are fixed px now
         if(o.type==='bar' && obs.length===2 && o===obs[1]) near(o.x-(obs[0].x+obs[0].w),35); // double-barrier gap
         used=Math.max(used,o.x+o.w-1000);
@@ -227,4 +227,12 @@ test('a fixed-size barrier gets harder to time, not easier, as levels speed up',
   };
   const s1 = slack(1), s10 = slack(10), s25 = slack(25);
   assert.ok(s1 > s10 && s10 > s25 && s25 > 0, `slack ${s1} > ${s10} > ${s25} > 0`);
+});
+test('a new obstacle type is introduced every 5 levels: platforms 5, spikes 10, moving blocks 15', () => {
+  const types = lv => { const h = create({ seed: 4242 + lv }); emptyRun(h, lv); const seen = new Set();
+    for (let i = 0; i < 400; i++) { h.t.obstacles = []; h.t.spawn(); for (const o of h.g.obstacles) seen.add(o.type); } return seen; };
+  for (const [type, first] of [['plat', 5], ['spike', 10], ['mover', 15]]) {
+    assert.equal(types(first - 1).has(type), false, type + ' must not appear before level ' + first);
+    assert.equal(types(first).has(type), true, type + ' appears on level ' + first);
+  }
 });

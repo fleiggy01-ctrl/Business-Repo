@@ -11,7 +11,8 @@
 | R5 | Each level is 1 s longer than the last | Duration = 19 + level seconds (§3) |
 | R6 | Simple, Tron-like style | Neon cyan and orange line art on black, glow, grid floor (§8) |
 | R7 | Spikes as an obstacle from level 10 | Spike strips (§4) |
-| R8 | Moving obstacles from level 25 | Moving blocks (§4) |
+| R8 | Moving obstacles (originally from level 25) | Moving blocks (§4) |
+| R20 | A new obstacle type every 5 levels | Platforms 5, spikes 10, moving blocks 15 (§4) |
 | R9 | Upbeat, copyright-free music in the Tron style | Synthesized synthwave loop (§9) |
 | R10 | Copyright-free derez sound on death | Synthesized glitch effect (§9) |
 | R11 | Light, fun jump sound in the game's style | Synthesized rising blip (§9) |
@@ -115,9 +116,9 @@ Level timing:
 | Pit | Gap in the floor. Dies if feet drop 28 px below the floor. | 116 px wide |
 | Platform pit | Pit with a one-way platform in the middle, 62 px above floor. Players can land on top but pass through from the side or below. | 54 px gap, 88 px platform, 54 px gap |
 | Spike strip (level 10+) | Row of red spikes on the floor. Touching it kills. Low but wide, so it needs a well-timed jump. | 64-96 px wide, 20 px tall (hitbox 12 px, 4 px inset per end) |
-| Moving block (level 25+) | Orange block that moves up and down on a dashed rail. Jump over it when it is down; stay on the ground and run under it when it is up. Jumping when it is up, or not jumping when it is down, kills. | 34 x 30 px, travels 0-90 px above floor, 1.3 s cycle |
+| Moving block (level 15+) | Orange block that moves up and down on a dashed rail. Jump over it when it is down; stay on the ground and run under it when it is up. Jumping when it is up, or not jumping when it is down, kills. | 34 x 30 px, travels 0-90 px above floor, 1.3 s cycle |
 
-Platform pits appear from level 2, spike strips from level 10, moving blocks from level 25. The level banner announces each new type on the level it first appears ("NEW: PLATFORMS", "NEW: SPIKES", "NEW: MOVING BLOCKS"). A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
+A new obstacle type arrives every 5 levels: platform pits from level 5, spike strips from level 10, moving blocks from level 15 (originally 2, 10 and 25). The level banner announces each new type on the level it first appears ("NEW: PLATFORMS", "NEW: SPIKES", "NEW: MOVING BLOCKS"). A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
 
 ### Fairness rule
 The jump arc and every obstacle are fixed in pixels, so each obstacle needs the same jump at every level. The jump (210 px) always covers the widest single-jump pit (116 px) and double barrier (79 px). Difficulty rises only because the run gets faster. Timing slack shrinks roughly in proportion to speed, and every obstacle stays clearable.
@@ -142,9 +143,9 @@ Timing slack in seconds for a single tap, measured by brute-force search over ju
   | Single barrier | 40 | 1 |
   | Double barrier | 18 | 1 |
   | Pit | 20 | 1 |
-  | Platform pit | 22 | 2 |
+  | Platform pit | 22 | 5 |
   | Spike strip | 16 | 10 |
-  | Moving block | 16 | 25 |
+  | Moving block | 16 | 15 |
 
 ### Moving block timing
 The player's x is fixed and the speed is constant, so the moment the player reaches a block is known when it spawns (`arrive = distance / speed`). The block's phase is set so that at that moment it is either fully down or fully up, chosen at random. Its height is `90 * (1 - cos(2π(age - arrive) / 1.3 + phase)) / 2`. The player crosses the block in under 0.1 s, during which it moves less than 2 px, so each block always has exactly one correct answer. When fully up, its underside is 90 px above the floor, above the 26 px player. Players have to read where the block is heading as it approaches.
@@ -339,7 +340,8 @@ Fixes from the test:
 
 ## 13. Open Questions and Risks
 
-- Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster. Spikes (level 10) and moving blocks (level 25) add variety but no extra density.
+- Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster. Spikes (level 10) and moving blocks (level 15) add variety but no extra density.
+- Moving blocks at level 15 instead of 25 make levels 15-24 harder. Simulated casual player (±45 ms timing, misreads 10% of moving blocks), chance to clear on one attempt: level 15 74% to 48%, level 18 68% to 42%, level 20 44% to 22%; level 25 unchanged at 24%. Levels 1-14 unchanged within noise. How much of this is real depends on how often people misread the blocks; a playtest would tell.
 - No pause control. A background tab pauses via `requestAnimationFrame`, but there is no in-game pause.
 - Normal's best level does not reflect a full run, since retries are unlimited. No Rez's best level does.
 
