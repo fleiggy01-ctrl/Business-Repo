@@ -16,27 +16,48 @@
 | R10 | Copyright-free derez sound on death | Synthesized glitch effect (§9) |
 | R11 | Light, fun jump sound in the game's style | Synthesized rising blip (§9) |
 | R12 | Different music each level, same style | Per-level generated tracks (§9) |
+| R13 | Title screen to choose between Normal and No Rez | Mode menu (§2) |
+| R14 | Normal: the game as before | Normal mode (§2) |
+| R15 | No Rez: on death, choose restarting from level 1 or playing Normal | No Rez death menu (§2) |
 
 Assumptions (not specified in the request):
 - Single player, one file, no build step, no external assets. Audio is synthesized in code.
-- Dying retries the current level. `R` restarts from level 1.
-- The best level reached is saved in `localStorage`.
+- Normal: dying retries the current level. `R` restarts from level 1.
+- No Rez "play Normal" means switching to Normal and retrying the level where the No Rez run ended.
+- The best level reached is saved in `localStorage`, separately per mode.
 - Desktop and mobile browsers are both supported.
 
 ## 2. Game Overview
 
 The player is a glowing cube that runs at a fixed screen position while the world scrolls toward it. The player survives by jumping over barriers, across pits, and onto small platforms that bridge wider pits. Surviving until the level timer ends completes the level. The next level is slightly faster and one second longer. The run continues until the player dies.
 
+### Game modes
+
+The title screen shows two mode buttons.
+
+| Mode | On death |
+|------|----------|
+| Normal | Tap to retry the same level (the original behavior). |
+| No Rez | The run ends. Two buttons: **RESTART** starts No Rez again from level 1. **PLAY NORMAL** switches to Normal and retries the level the run ended on. |
+
+The HUD shows the mode under the level number (red for No Rez). Each mode keeps its own best level, shown on the title buttons and in the HUD. The No Rez best is a true record of one unbroken run.
+
 ### State machine
 
 ```
-title --tap--> play --timer reaches 0--> complete --tap--> play (level+1)
-                 |
-                 +--hit barrier / fall into pit--> dead --tap--> play (same level)
-                                                      \--R--> play (level 1)
+title --pick NORMAL / NO REZ--> play (level 1)
+
+play --timer reaches 0--> complete --tap--> play (level+1)
+  |
+  +--hit barrier / fall into pit--> dead
+        Normal: --tap--> play (same level)
+        No Rez: --RESTART--> play (level 1, No Rez)
+                --PLAY NORMAL--> play (same level, Normal)
 ```
 
-`R` also restarts from level 1 from `play` and `complete`.
+From `play`, `complete` and `dead`: `R` restarts from level 1 in the current mode, and `Esc` returns to the title screen.
+
+Menu screens (title and No Rez death) only respond to their buttons, so a stray tap elsewhere does nothing. The highlighted button starts as Normal on first load. After death it is RESTART. When returning to the title it is the mode last played.
 
 ## 3. Level Progression
 
@@ -111,12 +132,16 @@ The player's x is fixed and the speed is constant, so the moment the player reac
 
 | Input | Action |
 |-------|--------|
-| Tap, click (`pointerdown`) | Jump, or advance a menu state |
-| Space, Up, W | Same |
-| R | Restart from level 1 |
+| Tap, click (`pointerdown`) | Jump, advance a screen, or press a menu button |
+| Space, Up, W | Jump, advance a screen, or press the highlighted menu button |
+| Left / Right (or A / D) | Move the highlight on menu screens |
+| Enter | Press the highlighted menu button |
+| 1 / 2 | Press the left / right menu button |
+| R | Restart from level 1 in the current mode |
+| Esc | Back to the title screen |
 | M, or tap the speaker icon (bottom right) | Mute or unmute all sound |
 
-Menu transitions have short delays (0.5 s after death, 0.6 s after completion) to prevent an accidental double tap from skipping the screen.
+Menu transitions have short delays (0.5 s after death, 0.6 s after completion) to prevent an accidental double tap from skipping the screen. On the No Rez death screen, the buttons show dimmed until they are ready.
 
 ## 6. Architecture
 
@@ -233,7 +258,7 @@ About one second long, played on death:
 
 ## 10. Persistence
 
-`localStorage` holds two values: `neonRunnerBest` (highest level reached) and `neonRunnerMuted` (sound preference). Nothing else is stored.
+`localStorage` holds three values: `neonRunnerBest` (highest Normal level; same key as before modes existed, so existing records carry over), `neonRunnerBestNoRez` (highest No Rez level) and `neonRunnerMuted` (sound preference). Nothing else is stored.
 
 ## 11. Testing
 
@@ -242,6 +267,8 @@ Done:
 - Headless simulation: DOM and canvas stubbed, a bot reads obstacle positions and jumps. It completed 15 runs each of levels 1-4, 10-13 and 25-28, plus levels 40-41, covering every obstacle type. A bot that picks the wrong answer for moving blocks died in 5 of 5 runs, which confirms they are a real decision.
 
 - Audio, headless with a mock Web Audio API that rejects invalid values (non-finite numbers, exponential ramps to 0). Checked that music starts on the first tap, the jump sound plays once per actual jump (including buffered jumps) and not for mid-air taps, stays about 0.1 s ahead of the audio clock, stops on death, restarts on retry, and that the derez sound fires on the death frame. Switching levels changes the track (for example, the arpeggio moves from A minor to B minor notes) without starting a second timer. Also checked the speaker icon and M key toggle mute, and the icon tap doesn't jump. No errors.
+
+- Game modes, headless (23 checks): mode buttons by tap and keyboard, taps outside buttons ignored, the 0.5 s death delay, Normal retry, No Rez RESTART and PLAY NORMAL, separate best levels, R and Esc.
 
 Not yet done:
 - Visual check in a real browser and on a touch device.
@@ -252,7 +279,8 @@ Not yet done:
 
 - Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster. Spikes (level 10) and moving blocks (level 25) add variety but no extra density.
 - No pause control. A background tab pauses via `requestAnimationFrame`, but there is no in-game pause.
-- Retry-from-current-level means the best-level stat does not reflect a full run. A separate score (for example, total time survived) could be added.
+- Normal's best level does not reflect a full run, since retries are unlimited. No Rez's best level does.
+- Touch devices have no Esc key, so there is no way back to the mode menu from Normal except reloading the page. A menu button on the Normal death screen would fix this.
 
 ## 13. Possible Extensions (out of scope)
 

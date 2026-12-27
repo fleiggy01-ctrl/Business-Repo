@@ -347,7 +347,15 @@ resize();
 let state = 'title';                 // title | play | complete | dead
 let level = 1, levelTime = 0, speed = levelSpeed(1), duration = levelDuration(1);
 let stateTime = 0;
-let best = +(localStorage.getItem('neonRunnerBest') || 0);
+// Game modes. normal: dying retries the level. norez: dying ends the run;
+// the player picks restarting No Rez from level 1 or retrying the level in Normal.
+let mode = 'normal';
+let sel = 0;                         // highlighted button on menu screens
+const BEST_KEY = { normal: 'neonRunnerBest', norez: 'neonRunnerBestNoRez' };
+const best = {
+  normal: +(localStorage.getItem(BEST_KEY.normal) || 0),
+  norez: +(localStorage.getItem(BEST_KEY.norez) || 0),
+};
 let scroll = 0;
 let obstacles = [];                  // {type:'bar'|'gap'|'plat', x, w, h}
 let spawnIn = 0;                     // px until next spawn
@@ -371,19 +379,52 @@ function startLevel(n) {
 }
 
 function newRun() { startLevel(1); }
+function startMode(m) { mode = m; newRun(); }
+function toTitle() {
+  state = 'title'; stateTime = 0;
+  obstacles = []; trail = [];
+  sel = mode === 'norez' ? 1 : 0;
+  audio.stopMusic(0.3);
+}
+
+// ---------- Menus ----------
+// Buttons for the current screen, or null when the screen has none.
+function buttons() {
+  const bw = 300, bh = 112, gap = 40, x0 = W / 2 - bw - gap / 2, x1 = W / 2 + gap / 2;
+  if (state === 'title') return [
+    { x: x0, y: 214, w: bw, h: bh, color: CYAN, label: 'NORMAL', sub: 'Derezzed: retry the level',
+      info: 'Best level: ' + best.normal, act: () => startMode('normal') },
+    { x: x1, y: 214, w: bw, h: bh, color: RED, label: 'NO REZ', sub: 'Derezzed: the run is over',
+      info: 'Best level: ' + best.norez, act: () => startMode('norez') },
+  ];
+  if (state === 'dead' && mode === 'norez') return [
+    { x: x0, y: 236, w: bw, h: bh, color: RED, label: 'RESTART', sub: 'No Rez from level 1',
+      info: 'Best No Rez level: ' + best.norez, act: () => startMode('norez') },
+    { x: x1, y: 236, w: bw, h: bh, color: CYAN, label: 'PLAY NORMAL', sub: 'Retry level ' + level + ' in Normal',
+      info: 'Dying retries the level', act: () => { mode = 'normal'; startLevel(level); } },
+  ];
+  return null;
+}
+const menuReady = () => state === 'title' || stateTime > 0.5;   // avoid accidental double taps
 
 // ---------- Input ----------
 function press() {
   audio.unlock();
-  if (state === 'title') { newRun(); return; }
+  const bs = buttons();
+  if (bs) { if (menuReady()) bs[sel].act(); return; }
   if (state === 'complete') { if (stateTime > 0.6) startLevel(level + 1); return; }
   if (state === 'dead') { if (stateTime > 0.5) startLevel(level); return; }
   p.buffer = 0.12;
 }
 addEventListener('keydown', e => {
   if (e.repeat) return;
-  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); press(); }
+  const bs = buttons();
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || (bs && e.code === 'Enter')) { e.preventDefault(); press(); }
+  else if (bs && (e.code === 'ArrowLeft' || e.code === 'KeyA')) sel = 0;
+  else if (bs && (e.code === 'ArrowRight' || e.code === 'KeyD')) sel = 1;
+  else if (bs && (e.code === 'Digit1' || e.code === 'Digit2')) { sel = e.code === 'Digit1' ? 0 : 1; press(); }
   else if (e.code === 'KeyR' && state !== 'title') { audio.unlock(); newRun(); }
+  else if (e.code === 'Escape' && state !== 'title') toTitle();
   else if (e.code === 'KeyM') { audio.unlock(); audio.toggleMute(); }
 });
 const MUTE_BOX = { x: W - 56, y: H - 46, w: 44, h: 36 };
@@ -393,6 +434,12 @@ canvas.addEventListener('pointerdown', e => {
   const lx = (e.clientX - rect.left) / rect.width * W, ly = (e.clientY - rect.top) / rect.height * H;
   const m = MUTE_BOX;
   if (lx >= m.x && lx <= m.x + m.w && ly >= m.y && ly <= m.y + m.h) { audio.unlock(); audio.toggleMute(); return; }
+  const bs = buttons();
+  if (bs) {                          // on menu screens only the buttons respond
+    const i = bs.findIndex(b => lx >= b.x && lx <= b.x + b.w && ly >= b.y && ly <= b.y + b.h);
+    if (i >= 0) { sel = i; press(); }
+    return;
+  }
   press();
 });
 
@@ -477,7 +524,8 @@ function die() {
   audio.derez();
   burst(PX, p.feet - PH / 2, CYAN, 70);
   burst(PX, p.feet - PH / 2, '#ffffff', 20);
-  if (level > best) { best = level; localStorage.setItem('neonRunnerBest', best); }
+  if (level > best[mode]) { best[mode] = level; localStorage.setItem(BEST_KEY[mode], best[mode]); }
+  sel = 0;
 }
 
 // ---------- Update ----------
@@ -704,7 +752,8 @@ function drawHUD() {
   glow(CYAN, 10); ctx.fillStyle = CYAN;
   ctx.fillRect(bx, by, bw * f, bh);
   noGlow();
-  text('SPEED ' + Math.round(speed / BASE_SPEED * 100) + '%   BEST LVL ' + best, W / 2, 38, 14, 'rgba(0,240,255,0.7)', 'center', 0);
+  text('SPEED ' + Math.round(speed / BASE_SPEED * 100) + '%   BEST LVL ' + best[mode], W / 2, 38, 14, 'rgba(0,240,255,0.7)', 'center', 0);
+  text(mode === 'norez' ? 'NO REZ' : 'NORMAL', 24, 80, 14, mode === 'norez' ? RED : 'rgba(0,240,255,0.7)', 'left', mode === 'norez' ? 8 : 0);
 }
 
 function drawMuteIcon() {
@@ -727,6 +776,24 @@ function drawMuteIcon() {
   ctx.stroke();
 }
 
+function drawButtons(bs) {
+  const ready = menuReady();
+  bs.forEach((b, i) => {
+    const on = i === sel;
+    ctx.globalAlpha = ready ? 1 : 0.4;
+    glow(b.color, on ? 22 : 0);
+    ctx.fillStyle = on ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.5)';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = b.color; ctx.lineWidth = on ? 3 : 1.5;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    noGlow();
+    text(b.label, b.x + b.w / 2, b.y + 44, 30, b.color, 'center', on ? 14 : 0);
+    text(b.sub, b.x + b.w / 2, b.y + 74, 15, '#fff', 'center', 0);
+    text(b.info, b.x + b.w / 2, b.y + 97, 13, 'rgba(255,255,255,0.55)', 'center', 0);
+  });
+  ctx.globalAlpha = 1;
+}
+
 function draw() {
   drawScene();
   drawMuteIcon();
@@ -743,12 +810,12 @@ function drawScene() {
   ctx.restore();
 
   if (state === 'title') {
-    text('NEON RUNNER', W / 2, 190, 64, CYAN, 'center', 24);
-    text('TAP / CLICK / SPACE to jump', W / 2, 250, 22, '#fff', 'center', 0);
-    text('Clear the barriers. Cross the pits. Land on platforms.', W / 2, 285, 16, 'rgba(255,255,255,0.7)', 'center', 0);
-    text('Each level is 1s longer and a bit faster.', W / 2, 308, 16, 'rgba(255,255,255,0.7)', 'center', 0);
-    text('M or the speaker icon toggles sound', W / 2, 331, 14, 'rgba(255,255,255,0.5)', 'center', 0);
-    if (Math.floor(performance.now() / 500) % 2) text('TAP TO START', W / 2, 370, 26, ORANGE);
+    text('NEON RUNNER', W / 2, 120, 64, CYAN, 'center', 24);
+    text('TAP / CLICK / SPACE to jump', W / 2, 168, 20, '#fff', 'center', 0);
+    if (Math.floor(performance.now() / 500) % 2) text('CHOOSE A MODE', W / 2, 200, 18, ORANGE, 'center', 10);
+    drawButtons(buttons());
+    text('Clear barriers, cross pits, land on purple platforms. Each level is 1s longer and a bit faster.', W / 2, 372, 14, 'rgba(255,255,255,0.7)', 'center', 0);
+    text('Keys: ← → then Space, or 1 / 2.   Esc returns here.   M toggles sound.', W / 2, 396, 13, 'rgba(255,255,255,0.5)', 'center', 0);
     return;
   }
   drawHUD();
@@ -765,11 +832,15 @@ function drawScene() {
     text('Next: ' + levelDuration(level + 1) + 's at ' + Math.round(levelSpeed(level + 1) / BASE_SPEED * 100) + '% speed', W / 2, 228, 18, '#fff', 'center', 0);
     if (stateTime > 0.6 && Math.floor(performance.now() / 500) % 2) text('TAP TO CONTINUE', W / 2, 290, 24, ORANGE);
   }
-  if (state === 'dead') {
+  if (state === 'dead' && mode === 'norez') {
+    text('DEREZZED', W / 2, 160, 56, RED, 'center', 22);
+    text('No Rez run over at level ' + level, W / 2, 200, 20, '#fff', 'center', 0);
+    drawButtons(buttons());
+  } else if (state === 'dead') {
     text('DEREZZED', W / 2, 190, 56, RED, 'center', 22);
     text('Reached level ' + level, W / 2, 228, 20, '#fff', 'center', 0);
     if (stateTime > 0.5 && Math.floor(performance.now() / 500) % 2) text('TAP TO RETRY LEVEL ' + level, W / 2, 290, 24, ORANGE);
-    text('press R to restart from level 1', W / 2, 322, 14, 'rgba(255,255,255,0.6)', 'center', 0);
+    text('press R to restart from level 1, Esc for the mode menu', W / 2, 322, 14, 'rgba(255,255,255,0.6)', 'center', 0);
   }
 }
 
@@ -785,7 +856,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Test hook (used for headless verification)
-window.__game = { p, moverBottom, songFor: audio.songFor, get state() { return state; }, get obstacles() { return obstacles; }, startLevel, levelSpeed, levelDuration };
+window.__game = { buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; }, best, p, moverBottom, songFor: audio.songFor, get state() { return state; }, get obstacles() { return obstacles; }, startLevel, levelSpeed, levelDuration };
 })();
 </script>
 </body>
