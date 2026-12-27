@@ -52,6 +52,7 @@ const SPEED_STEP = 0.05;             // +5% of base speed per level
 const BASE_DURATION = 20;            // seconds on level 1
 const DURATION_STEP = 1;             // +1 second per level
 const PLATFORM_H = 62;               // platform height above floor
+const PLATFORMS_FROM = 2;            // first level with platform pits
 const SPIKES_FROM = 10;              // first level with spike strips
 const MOVERS_FROM = 25;              // first level with moving blocks
 const MOVER_AMP = 90;                // px a moving block rises above the floor
@@ -553,6 +554,8 @@ function completeLevel() {
 
 // ---------- Menus & input ----------
 // Buttons are drawn on the canvas, in UI coordinates (see `ui`).
+const cleared = m => saved.records[m].completed;   // highest level actually cleared
+const clearedText = m => cleared(m) ? 'level ' + cleared(m) : 'none yet';
 function buttons() {
   const tall = ui.tall, UW = ui.UW, bw = 300, bh = 112, gap = 40;
   // Portrait: title buttons stacked; No Rez death buttons side by side in the floor zone.
@@ -563,13 +566,13 @@ function buttons() {
   const titleY = tall ? tallTitle().btn : 214, deadY = tall ? tallZones().bottom + 30 : 236;
   if (state === 'title') return [
     { ...pos(0, titleY), color: CYAN, label: 'NORMAL', sub: 'Derezzed: retry the level',
-      info: 'Best level: ' + best.normal, act: () => startMode('normal') },
+      info: 'Best cleared: ' + clearedText('normal'), act: () => startMode('normal') },
     { ...pos(1, titleY), color: RED, label: 'NO REZ', sub: 'Derezzed: the run is over',
-      info: 'Best level: ' + best.norez, act: () => startMode('norez') },
+      info: 'Best cleared: ' + clearedText('norez'), act: () => startMode('norez') },
   ];
   if (state === 'dead' && mode === 'norez') return [
     { ...pos(0, deadY), color: RED, label: 'RESTART', sub: tall ? 'From level 1' : 'No Rez from level 1',
-      info: 'Best No Rez level: ' + best.norez, act: () => startMode('norez') },
+      info: 'Best No Rez clear: ' + clearedText('norez'), act: () => startMode('norez') },
     { ...pos(1, deadY), color: CYAN, label: tall ? 'NORMAL' : 'PLAY NORMAL', sub: tall ? 'Retry level ' + level : 'Retry level ' + level + ' in Normal',
       info: 'Dying retries the level', act: () => { mode = 'normal'; bankedScore = 0; startLevel(level); } },
   ];
@@ -653,7 +656,7 @@ function spawn() {
   const reach = speed * Math.pow(BASE_SPEED / speed, ARC_EXP);
   const patterns = [
     ['bar', 40], ['double', 18], ['pit', 20],
-    ['plat', lv >= 2 ? 22 : 0],
+    ['plat', lv >= PLATFORMS_FROM ? 22 : 0],
     ['spike', lv >= SPIKES_FROM ? 16 : 0],
     ['mover', lv >= MOVERS_FROM ? 16 : 0],
   ];
@@ -665,7 +668,7 @@ function spawn() {
     obstacles.push({ type: 'bar', x, w, h });
     used = w;
   } else if (kind === 'double') {    // double barrier, clearable in one jump
-    const w = 22, h = 34 + Math.random() * 16, sep = reach * 0.17;
+    const w = 22, h = 34 + Math.random() * 16, sep = reach * (35 / 340); // 35 px gap
     obstacles.push({ type: 'bar', x, w, h });
     obstacles.push({ type: 'bar', x: x + w + sep, w, h });
     used = w * 2 + sep;
@@ -981,8 +984,24 @@ function drawHUD() {
   glow(CYAN, 10); ctx.fillStyle = CYAN;
   ctx.fillRect(bx, by, bw * f, bh);
   noGlow();
-  text('SPEED ' + Math.round(speed / BASE_SPEED * 100) + '%   BEST LVL ' + best[mode], UW / 2, 38, 14, 'rgba(0,240,255,0.7)', 'center', 0);
+  text('SPEED ' + Math.round(speed / BASE_SPEED * 100) + '%   BEST CLEARED ' + (cleared(mode) ? 'LVL ' + cleared(mode) : 'NONE'), UW / 2, 38, 14, 'rgba(0,240,255,0.7)', 'center', 0);
   text(mode === 'norez' ? 'NO REZ' : 'NORMAL', 24, 80, 14, mode === 'norez' ? RED : 'rgba(0,240,255,0.7)', 'left', mode === 'norez' ? 8 : 0);
+}
+
+// Normal death screen: the retry prompt is always shown (dim until taps are
+// accepted, then pulsing); MENU is a quieter secondary button.
+function drawRetry(cx, y) {
+  const ready = stateTime > 0.5;
+  ctx.globalAlpha = ready ? 0.85 + 0.15 * Math.sin(performance.now() / 160) : 0.35;
+  text('TAP TO RETRY LEVEL ' + level, cx, y, 26, ORANGE, 'center', ready ? 14 : 0);
+  ctx.globalAlpha = 1;
+}
+function drawMenuBtn(mb) {
+  ctx.globalAlpha = stateTime > 0.5 ? 1 : 0.4;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(mb.x, mb.y, mb.w, mb.h);
+  ctx.strokeStyle = 'rgba(0,240,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
+  text('MENU', mb.x + mb.w / 2, mb.y + mb.h / 2 + 6, 16, 'rgba(0,240,255,0.65)', 'center', 0);
+  ctx.globalAlpha = 1;
 }
 
 function drawButtons(bs) {
@@ -1050,6 +1069,20 @@ function drawIcons() {
   ctx.stroke(); ctx.restore();
 }
 
+const isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+// "Rotate for a bigger view": a phone outline turning sideways, then the text.
+function drawRotateHint(cx, y) {
+  const c = 'rgba(0,240,255,0.75)', label = 'ROTATE FOR A BIGGER VIEW';
+  ctx.font = '700 15px "Courier New", monospace';
+  const tw = ctx.measureText(label).width, iw = 66, gap = 12, x0 = cx - (iw + gap + tw) / 2;
+  ctx.strokeStyle = c; ctx.lineWidth = 2;
+  ctx.strokeRect(x0, y - 20, 13, 22);                     // phone upright
+  ctx.beginPath(); ctx.moveTo(x0 + 20, y - 9); ctx.lineTo(x0 + 34, y - 9);
+  ctx.lineTo(x0 + 30, y - 13); ctx.moveTo(x0 + 34, y - 9); ctx.lineTo(x0 + 30, y - 5); ctx.stroke();
+  ctx.strokeRect(x0 + 42, y - 15, 22, 13);                // phone sideways
+  text(label, x0 + iw + gap, y - 3, 15, c, 'left', 0);
+}
+
 // Portrait overlay: headings and HUD in the sky zone above the world, actions
 // and hints in the floor zone below it, so the UI spans the whole screen.
 function drawOverlayTall() {
@@ -1060,7 +1093,7 @@ function drawOverlayTall() {
     const L = tallTitle();
     text('NEON', cx, L.logo, 72, CYAN, 'center', 26);
     text('RUNNER', cx, L.logo + 62, 52, CYAN, 'center', 22);
-    text('TAP ANYWHERE TO JUMP', cx, L.logo + 102, 18, '#fff', 'center', 0);
+    text('TAP A MODE TO START', cx, L.logo + 102, 18, '#fff', 'center', 0);
     if (blink()) text('CHOOSE A MODE', cx, L.btn - 16, 18, ORANGE, 'center', 10);
     drawButtons(buttons());
     drawColourPicker();
@@ -1068,6 +1101,7 @@ function drawOverlayTall() {
     text('land on purple platforms.', cx, L.hint + 22, 15, 'rgba(255,255,255,0.75)', 'center', 0);
     text('Each level is 1s longer and faster.', cx, L.hint + 46, 14, 'rgba(255,255,255,0.5)', 'center', 0);
     if (saveFailed) text('Storage unavailable: progress is kept for this session only.', cx, L.hint + 70, 12, ORANGE, 'center', 0);
+    if (isTouch) drawRotateHint(cx, L.hint + (saveFailed ? 112 : 92));
     ctx.restore(); return;
   }
   if (state === 'play') {
@@ -1076,6 +1110,7 @@ function drawOverlayTall() {
       ctx.globalAlpha = Math.min(1, (1.8 - stateTime) * 2);
       text('LEVEL ' + level, cx, sky * 0.62, 54, CYAN, 'center', 22);
       text(duration + ' SECONDS', cx, sky * 0.62 + 36, 20, '#fff', 'center', 0);
+      if (level === PLATFORMS_FROM) text('NEW: PLATFORMS', cx, sky * 0.62 + 70, 22, PURPLE, 'center', 12);
       if (level === SPIKES_FROM) text('NEW: SPIKES', cx, sky * 0.62 + 70, 22, RED, 'center', 12);
       if (level === MOVERS_FROM) text('NEW: MOVING BLOCKS', cx, sky * 0.62 + 70, 22, ORANGE, 'center', 12);
       if (level === 1) text('TAP ANYWHERE TO JUMP', cx, below(0.3), 18, 'rgba(255,255,255,0.7)', 'center', 0);
@@ -1101,13 +1136,9 @@ function drawOverlayTall() {
     text(mode === 'norez' ? 'No Rez run over at level ' + level : 'Reached level ' + level, cx, head + 42, 20, '#fff', 'center', 0);
     if (mode === 'norez') drawButtons(buttons());
     else {
-      if (stateTime > 0.5 && blink()) text('TAP TO RETRY LEVEL ' + level, cx, floor + 60, 24, ORANGE);
+      drawRetry(cx, floor + 60);
       const mb = menuBtn();
-      ctx.globalAlpha = stateTime > 0.5 ? 1 : 0.4;
-      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(mb.x, mb.y, mb.w, mb.h);
-      ctx.strokeStyle = CYAN; ctx.lineWidth = 1.5; ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
-      text('MENU', mb.x + mb.w / 2, mb.y + 37, 20, CYAN, 'center', 8);
-      ctx.globalAlpha = 1;
+      drawMenuBtn(mb);
       text('R restarts from level 1', cx, mb.y + mb.h + 32, 14, 'rgba(255,255,255,0.6)', 'center', 0);
     }
   }
@@ -1142,6 +1173,7 @@ function drawOverlay() {
     ctx.globalAlpha = Math.min(1, (1.8 - stateTime) * 2);
     text('LEVEL ' + level, cx, y0 - 20, 54, CYAN, 'center', 22);
     text(duration + ' SECONDS', cx, y0 + 15, 20, '#fff', 'center', 0);
+    if (level === PLATFORMS_FROM) text('NEW: PLATFORMS', cx, y0 + 50, 22, PURPLE, 'center', 12);
     if (level === SPIKES_FROM) text('NEW: SPIKES', cx, y0 + 50, 22, RED, 'center', 12);
     if (level === MOVERS_FROM) text('NEW: MOVING BLOCKS', cx, y0 + 50, 22, ORANGE, 'center', 12);
     ctx.globalAlpha = 1;
@@ -1164,14 +1196,9 @@ function drawOverlay() {
   } else if (state === 'dead') {
     text('DEREZZED', cx, y0, 56, RED, 'center', 22);
     text('Reached level ' + level, cx, y0 + 38, 20, '#fff', 'center', 0);
-    if (stateTime > 0.5 && blink()) text('TAP TO RETRY LEVEL ' + level, cx, y0 + 100, 24, ORANGE);
+    drawRetry(cx, y0 + 100);
     text(tall ? 'R restarts from level 1' : 'press R to restart from level 1, Esc for the mode menu', cx, y0 + 132, 14, 'rgba(255,255,255,0.6)', 'center', 0);
-    const mb = menuBtn();
-    ctx.globalAlpha = stateTime > 0.5 ? 1 : 0.4;
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(mb.x, mb.y, mb.w, mb.h);
-    ctx.strokeStyle = CYAN; ctx.lineWidth = 1.5; ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
-    text('MENU', mb.x + mb.w / 2, mb.y + 37, 20, CYAN, 'center', 8);
-    ctx.globalAlpha = 1;
+    drawMenuBtn(menuBtn());
   }
   ctx.restore();
 }
