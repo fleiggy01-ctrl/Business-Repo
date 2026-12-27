@@ -35,6 +35,18 @@ The player is a glowing cube that runs at a fixed screen position while the worl
 
 The title screen shows two mode buttons.
 
+### Title screen
+
+Layout, top to bottom, over the scrolling grid (the overlay is semi-transparent so the game world shows through):
+- **Logo:** "NEON" in large glowing white-cyan letters, "RUNNER" spaced out below, and a pulsing light line.
+- **Tagline:** "Jump the grid. Don't get derezzed."
+- **Continue Normal:** a purple pill above the cards. It only appears when a Normal checkpoint exists, and shows the level and points.
+- **Mode cards:** two large cards, cyan Normal and red No Rez. Each card has a small line-art icon (a cube with a retry arrow, or a cube breaking into pixels), the mode name, a one-line rule and the best level reached. On desktop each card shows its key (1 or 2). On phones under 520 px wide the cards stack, with the icon on the left.
+- **Controls hint:** key chips (Space, P, Esc) on devices with a mouse, or "Tap anywhere on the game to jump" on touch screens.
+- **Records:** a collapsed "Records, achievements, runner colour" section, holding the best scores, achievements, stats and the runner colour picker.
+
+The in-game toolbar buttons (Pause, Restart, Menu) are hidden on the title screen instead of shown disabled. Sound, Effects and Fullscreen stay visible.
+
 | Mode | On death |
 |------|----------|
 | Normal | Tap anywhere to retry the same level (the original behavior). A small **MENU** button returns to the title screen, for touch devices without an Esc key. |
@@ -182,7 +194,8 @@ Design choices:
 | Player | Cyan outlined cube with a white visor and a light-ribbon trail |
 | Hazards | Orange outlined barriers and moving blocks (with a dashed rail showing their range), red spike strips. All deadly. |
 | Platforms | Purple outlined ledges (safe to land on), purple landing sparks |
-| Text | Monospace, glowing. "DEREZZED" on death. |
+| Text | Glowing heavy uppercase for the logo and mode names. "DEREZZED" on death. |
+| Touch feedback | None on the play area or Jump button. The browser tap highlight, hover tint and focus ring are turned off for them, because each one flashes on every jump. Menu buttons keep their hover and keyboard focus styles. |
 | HUD | Level (left), time remaining (right), speed % and best level (center), progress bar |
 
 Palette: cyan `#00f0ff` (player, floor), orange `#ff8a1f` (barriers), purple `#c040ff` (platforms), red `#ff2a4d` (pit edges, death), white.
@@ -270,6 +283,8 @@ Done:
 - Audio, headless with a mock Web Audio API that rejects invalid values (non-finite numbers, exponential ramps to 0). Checked that music starts on the first tap, the jump sound plays once per actual jump (including buffered jumps) and not for mid-air taps, stays about 0.1 s ahead of the audio clock, stops on death, restarts on retry, and that the derez sound fires on the death frame. Switching levels changes the track (for example, the arpeggio moves from A minor to B minor notes) without starting a second timer. Also checked the speaker icon and M key toggle mute, and the icon tap doesn't jump. No errors.
 
 - Game modes, headless (23 checks): mode buttons by tap and keyboard, taps outside buttons ignored, the 0.5 s death delay, Normal retry, No Rez RESTART and PLAY NORMAL, separate best levels, R and Esc. MENU button (8 checks): returns to the title after the 0.5 s delay, ignored during play and on the No Rez screen, and taps elsewhere still retry.
+
+- Title screen and jump flash, in headless Chromium: the title screen at 1280x760, 390x844, 844x390 and 320x568 shows no overflow, and every button and the records toggle is at least 44 px. In phone emulation, average play-area brightness stayed at 12/255 after a tap, where it previously jumped to 68 for about four frames. The browser smoke suite (3 tests) passed.
 
 Not yet done:
 - Visual check in a real browser and on a touch device.

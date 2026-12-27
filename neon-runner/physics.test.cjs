@@ -23,7 +23,7 @@ function create({ seed = 12345, storage = {}, blocked = false, random } = {}) {
   class Element {
     constructor(tag = 'div') {
       this.tagName = tag.toUpperCase(); this.children = []; this.style = {}; this.hidden = false;
-      this.clientWidth = 960; this.clientHeight = 540; this.textContent = ''; this.classList = { toggle() {} };
+      this.clientWidth = 960; this.clientHeight = 540; this.textContent = ''; this.classList = { toggle() {}, add() {}, remove() {} };
     }
     append(...children) { this.children.push(...children); }
     replaceChildren() { this.children = []; }
@@ -36,7 +36,8 @@ function create({ seed = 12345, storage = {}, blocked = false, random } = {}) {
   const document = {
     getElementById(id) { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); },
     addEventListener(type, fn) { listeners.set(type, fn); },
-    createElement: tag => new Element(tag), hidden: false, fullscreenEnabled: false,
+    createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag),
+    querySelector() { return new Element(); }, hidden: false, fullscreenEnabled: false,
   };
   const localStorage = {
     getItem(k) { if (blocked) throw Error('SecurityError'); return storage[k] ?? null; },
