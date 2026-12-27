@@ -1,4 +1,4 @@
-name: Neon Runner QA
+name: Neon Skedaddle QA
 
 on:
   pull_request:

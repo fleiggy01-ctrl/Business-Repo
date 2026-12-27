@@ -1,4 +1,4 @@
-# Neon Runner: Design Document
+# Neon Skedaddle: Design Document
 
 ## 1. Requirements
 
@@ -43,7 +43,7 @@ The title screen shows two mode buttons.
 
 ### Title screen
 
-Drawn on the canvas in the PR #7 style, over the scrolling grid: "NEON RUNNER" in glowing cyan, "TAP / CLICK / SPACE to jump", a blinking "CHOOSE A MODE", and two outlined buttons (cyan NORMAL, red NO REZ) with the death rule and best level. Below them:
+Drawn on the canvas in the PR #7 style, over the scrolling grid: "NEON SKEDADDLE" in glowing cyan, "TAP / CLICK / SPACE to jump", a blinking "CHOOSE A MODE", and two outlined buttons (cyan NORMAL, red NO REZ) with the death rule and best level. Below them:
 - **Runner colour:** once at least one extra colour is unlocked, a "RUNNER: <colour>" button cycles through the unlocked colours (tap it, or press C). Before that, a hint says "Clear level 1 to unlock runner colours".
 - **Hints:** one line on the rules and one on the keys (arrows + Space, 1 / 2, P, F, M, C).
 

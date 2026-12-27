@@ -1,4 +1,4 @@
-# Neon Runner — stability, mobile and progression
+# Neon Skedaddle — stability, mobile and progression
 
 ## Scope
 
