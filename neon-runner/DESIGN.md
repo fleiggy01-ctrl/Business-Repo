@@ -10,6 +10,8 @@
 | R4 | Small speed increase per level | +5% of base speed per level (§3) |
 | R5 | Each level is 1 s longer than the last | Duration = 19 + level seconds (§3) |
 | R6 | Simple, Tron-like style | Neon cyan and orange line art on black, glow, grid floor (§8) |
+| R7 | Spikes as an obstacle from level 10 | Spike strips (§4) |
+| R8 | Moving obstacles from level 25 | Moving blocks (§4) |
 
 Assumptions (not specified in the request):
 - Single player, one file, no build step, no external assets or audio.
@@ -71,15 +73,29 @@ Level timing:
 | Double barrier | Two 22 px barriers, 0.17 s apart, clearable in one jump | about 0.3 s of travel wide at level 1 (44 px of walls plus the gap) |
 | Pit | Gap in the floor. Dies if feet drop 28 px below the floor. | 0.34 s of travel wide |
 | Platform pit | Pit with a one-way platform in the middle, 62 px above floor. Players can land on top but pass through from the side or below. | 0.16 s gap, 0.26 s platform, 0.16 s gap (in travel time) |
+| Spike strip (level 10+) | Row of red spikes on the floor. Touching it kills. Low but wide, so it needs a well-timed jump. | 0.18-0.26 s of travel wide, 20 px tall (hitbox 12 px, 4 px inset per end) |
+| Moving block (level 25+) | Orange block that moves up and down on a dashed rail. Jump over it when it is down; stay on the ground and run under it when it is up. Jumping when it is up, or not jumping when it is down, kills. | 34 x 30 px, travels 0-90 px above floor, 1.3 s cycle |
 
-Platform pits appear from level 2. A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
+Platform pits appear from level 2, spike strips from level 10, moving blocks from level 25. The level banner announces each new type on the level it first appears ("NEW: SPIKES", "NEW: MOVING BLOCKS"). A pit's ground support is checked at the player's center x, so landing on an edge is forgiving. Barrier hitboxes are shrunk 3 px per side for the same reason.
 
 ### Fairness rule
 Obstacle sizes that depend on horizontal distance are defined in seconds of travel (`size = speed * seconds`), not in pixels. Since the jump air time is fixed, the jump covers the same fraction of each obstacle at every level. The jump distance (0.62 s) always exceeds the widest single-jump pit (0.34 s) and double barrier (about 0.3 s).
 
 ### Spawning
 - A countdown `spawnIn` (in px of scroll) triggers the next spawn at the right edge.
-- Pattern weights (level 2+): single barrier 40%, double barrier 18%, pit 20%, platform pit 22%. Level 1 has no platform pits, so that share goes to plain pits.
+- Patterns are picked from a weighted table. Types not yet unlocked have weight 0, so the others share the probability.
+
+  | Pattern | Weight | Unlocks at |
+  |---------|--------|-----------|
+  | Single barrier | 40 | 1 |
+  | Double barrier | 18 | 1 |
+  | Pit | 20 | 1 |
+  | Platform pit | 22 | 2 |
+  | Spike strip | 16 | 10 |
+  | Moving block | 16 | 25 |
+
+### Moving block timing
+The player's x is fixed and the speed is constant, so the moment the player reaches a block is known when it spawns (`arrive = distance / speed`). The block's phase is set so that at that moment it is either fully down or fully up, chosen at random. Its height is `90 * (1 - cos(2π(age - arrive) / 1.3 + phase)) / 2`. The player crosses the block in under 0.1 s, during which it moves less than 2 px, so each block always has exactly one correct answer. When fully up, its underside is 90 px above the floor, above the 26 px player. Players have to read where the block is heading as it approaches.
 - After each pattern, rest time = `max(0.62, 1.15 - 0.04 * level) + random(0, 0.4)` seconds. Obstacles get denser as levels rise, and the minimum is 0.62 s.
 
 ### Collision
@@ -133,7 +149,7 @@ Design choices:
 | Background | Near-black `#02040a`, faint cyan grid and horizon glow, parallax vertical lines |
 | Floor | Cyan glowing line with a grid below. Pits are dark with red edges. |
 | Player | Cyan outlined cube with a white visor and a light-ribbon trail |
-| Hazards | Orange outlined barriers (deadly) |
+| Hazards | Orange outlined barriers and moving blocks (with a dashed rail showing their range), red spike strips. All deadly. |
 | Platforms | Purple outlined ledges (safe to land on), purple landing sparks |
 | Text | Monospace, glowing. "DEREZZED" on death. |
 | HUD | Level (left), time remaining (right), speed % and best level (center), progress bar |
@@ -150,7 +166,7 @@ Color rule: orange and red mean danger, purple and cyan mean safe footing.
 
 Done:
 - Syntax check of the inline script with Node.
-- Headless simulation: DOM and canvas stubbed, a bot reads obstacle positions and jumps. It completed levels 1-5, covering all four obstacle types.
+- Headless simulation: DOM and canvas stubbed, a bot reads obstacle positions and jumps. It completed 15 runs each of levels 1-4, 10-13 and 25-28, plus levels 40-41, covering every obstacle type. A bot that picks the wrong answer for moving blocks died in 5 of 5 runs, which confirms they are a real decision.
 
 Not yet done:
 - Visual check in a real browser and on a touch device.
@@ -158,11 +174,11 @@ Not yet done:
 
 ## 11. Open Questions and Risks
 
-- Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster.
+- Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster. Spikes (level 10) and moving blocks (level 25) add variety but no extra density.
 - No pause control. A background tab pauses via `requestAnimationFrame`, but there is no in-game pause.
 - No sound.
 - Retry-from-current-level means the best-level stat does not reflect a full run. A separate score (for example, total time survived) could be added.
 
 ## 12. Possible Extensions (out of scope)
 
-Sound effects, a pause button, a score or time-based leaderboard, variable-height jump, moving or ceiling hazards, color themes per level.
+Sound effects, a pause button, a score or time-based leaderboard, variable-height jump, ceiling hazards, color themes per level.
