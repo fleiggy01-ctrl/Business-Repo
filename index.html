@@ -618,7 +618,7 @@ function buttons() {
 // Small MENU button on the Normal death screen (touch devices have no Esc key).
 const menuBtn = () => ({ x: ui.UW / 2 - 90, y: ui.tall ? tallZones().bottom + 110 : 344, w: 180, h: 60 });
 const showMenuBtn = () => state === 'dead' && mode === 'normal';
-// Runner colour picker on the title screen, shown once a colour is unlocked.
+// Skedaddler (player) colour picker on the title screen, shown once a colour is unlocked.
 const unlockedColours = () => COSMETICS.filter(c => c.available());
 const colourBtn = () => ({ x: ui.UW / 2 - 150, y: ui.tall ? tallTitle().colour : 336, w: 300, h: 32 });
 function cycleColour() {
@@ -1182,7 +1182,7 @@ function drawButtons(bs) {
 function drawColourPicker() {
   const list = unlockedColours(), b = colourBtn(), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
   if (list.length < 2) {
-    text('Clear level 1 to unlock runner colours', cx, cy + 5, 13, 'rgba(255,255,255,0.45)', 'center', 0);
+    text('Clear level 1 to unlock skedaddler colours', cx, cy + 5, 13, 'rgba(255,255,255,0.45)', 'center', 0);
     return;
   }
   const c = COSMETICS.find(x => x.id === saved.cosmetic && x.available()) || COSMETICS[0];
@@ -1190,7 +1190,7 @@ function drawColourPicker() {
   ctx.strokeRect(b.x, b.y, b.w, b.h);
   glow(c.color, 12); ctx.strokeStyle = c.color; ctx.lineWidth = 2.5;
   ctx.strokeRect(b.x + 12, cy - 8, 16, 16); noGlow();
-  text('RUNNER: ' + c.label.split(' ')[0].toUpperCase(), cx + 6, cy + 5, 15, c.color, 'center', 6);
+  text('SKEDADDLER: ' + c.label.split(' ')[0].toUpperCase(), cx + 6, cy + 5, 15, c.color, 'center', 6);
   ctx.fillStyle = 'rgba(255,255,255,0.6)';              // "next" arrow
   ctx.beginPath(); ctx.moveTo(b.x + b.w - 22, cy - 7); ctx.lineTo(b.x + b.w - 12, cy); ctx.lineTo(b.x + b.w - 22, cy + 7); ctx.fill();
 }
@@ -1277,7 +1277,7 @@ function drawOverlayTall() {
     text('LEVEL ' + level, cx, head - 26, 52, CYAN, 'center', 22);
     text('COMPLETE', cx, head + 22, 40, CYAN, 'center', 18);
     text('Next: ' + levelDuration(level + 1) + 's at ' + Math.round(levelSpeed(level + 1) / BASE_SPEED * 100) + '% speed', cx, head + 60, 18, '#fff', 'center', 0);
-    if (newColour) { text('NEW RUNNER COLOUR: ' + newColour.toUpperCase(), cx, below(0.2), 16, PURPLE, 'center', 8);
+    if (newColour) { text('NEW SKEDADDLER COLOUR: ' + newColour.toUpperCase(), cx, below(0.2), 16, PURPLE, 'center', 8);
       text('change it on the title screen', cx, below(0.2) + 22, 13, 'rgba(255,255,255,0.55)', 'center', 0); }
     if (stateTime > 0.6 && blink()) text('TAP TO CONTINUE', cx, below(0.45), 24, ORANGE);
   }
@@ -1334,7 +1334,7 @@ function drawOverlay() {
   if (state === 'complete') {
     text('LEVEL ' + level + ' COMPLETE', cx, y0, tall ? 40 : 48, CYAN, 'center', 22);
     text('Next: ' + levelDuration(level + 1) + 's at ' + Math.round(levelSpeed(level + 1) / BASE_SPEED * 100) + '% speed', cx, y0 + 38, 18, '#fff', 'center', 0);
-    if (newColour) text('NEW RUNNER COLOUR: ' + newColour.toUpperCase() + ' (title screen)', cx, y0 + 68, 15, PURPLE, 'center', 8);
+    if (newColour) text('NEW SKEDADDLER COLOUR: ' + newColour.toUpperCase() + ' (title screen)', cx, y0 + 68, 15, PURPLE, 'center', 8);
     if (stateTime > 0.6 && blink()) text('TAP TO CONTINUE', cx, y0 + 100, 24, ORANGE);
   }
   if (state === 'paused') {

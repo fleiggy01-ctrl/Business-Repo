@@ -44,7 +44,7 @@ The title screen shows two mode buttons.
 ### Title screen
 
 Drawn on the canvas in the PR #7 style, over the scrolling grid: "NEON SKEDADDLE" in glowing cyan, "TAP / CLICK / SPACE to jump", a blinking "CHOOSE A MODE", and two outlined buttons (cyan NORMAL, red NO REZ) with the death rule and best level. Below them:
-- **Runner colour:** once at least one extra colour is unlocked, a "RUNNER: <colour>" button cycles through the unlocked colours (tap it, or press C). Before that, a hint says "Clear level 1 to unlock runner colours".
+- **Runner colour:** once at least one extra colour is unlocked, a "SKEDADDLER: <colour>" button cycles through the unlocked colours (tap it, or press C). Before that, a hint says "Clear level 1 to unlock skedaddler colours".
 - **Hints:** one line on the rules and one on the keys (arrows + Space, 1 / 2, P, F, M, C).
 
 Colour unlocks (from the achievements added in PR #8): Violet for clearing level 1, Amber for clearing level 5, Mint for 100 hazards cleared. The level-complete screen announces a colour the moment it unlocks.

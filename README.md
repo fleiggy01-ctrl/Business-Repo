@@ -8,7 +8,7 @@ Single-file neon side scroller. Play it at https://fleiggy01-ctrl.github.io/Neon
 - Pick a mode on the title screen. Normal retries the current level. No Rez ends the run on death; restart from level 1 or switch to Normal at the reached level.
 - P pauses/resumes; R restarts; Esc (or MENU on the Normal death screen) returns to the title screen. Losing focus pauses the run automatically.
 - The speaker icon or M toggles sound. The bracket icon or F toggles fullscreen where the browser supports it. The game fills the screen width in portrait and landscape.
-- Clearing level 1, clearing level 5 and clearing 100 hazards unlock runner colours. Change colour with the RUNNER button on the title screen, or C. Records and preferences are stored locally in the browser.
+- Clearing level 1, clearing level 5 and clearing 100 hazards unlock skedaddler colours. Change colour with the SKEDADDLER button on the title screen, or C. Records and preferences are stored locally in the browser.
 - See [DEVELOPMENT.md](DEVELOPMENT.md) for the latest implementation, limitations and test commands, [DESIGN.md](DESIGN.md) for the design, and [PLAYTEST.md](PLAYTEST.md) for running a playtest.
 
 Run dependency-free QA: `node --test physics.test.cjs` (from repository root).
