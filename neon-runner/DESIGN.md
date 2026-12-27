@@ -15,6 +15,7 @@
 | R9 | Upbeat, copyright-free music in the Tron style | Synthesized synthwave loop (§9) |
 | R10 | Copyright-free derez sound on death | Synthesized glitch effect (§9) |
 | R11 | Light, fun jump sound in the game's style | Synthesized rising blip (§9) |
+| R12 | Different music each level, same style | Per-level generated tracks (§9) |
 
 Assumptions (not specified in the request):
 - Single player, one file, no build step, no external assets. Audio is synthesized in code.
@@ -167,21 +168,47 @@ Color rule: orange and red mean danger, purple and cyan mean safe footing.
 All audio is generated live with the Web Audio API. There are no audio files, samples or third-party tracks. The music and sound effects are original and written for this project in code, so there are no licenses to track.
 
 ### Music
-An upbeat synthwave loop in the style of 80s electronic film scores.
+Upbeat synthwave in the style of 80s electronic film scores. Every level has its own track. All tracks use the same instruments, so they sound like one soundtrack.
 
-| Part | Sound | Pattern |
-|------|-------|---------|
-| Tempo and key | 128 BPM, A minor | Am, F, C, G, one bar each, 4-bar loop |
-| Kick | Sine with a fast pitch drop (150 to 40 Hz) | Every beat |
-| Snare | High-passed noise plus a short 190 Hz tone | Beats 2 and 4 |
-| Hi-hat | Short high-passed noise | Every 16th, accented off-beats |
-| Bass | Sawtooth through a resonant low-pass with a filter "pluck" | 8th notes, alternating root and octave |
-| Arpeggio | Square wave with a 3/16 echo | 16th notes over the chord tones |
-| Lead | Two detuned sawtooths, low-passed | 4-bar melody on every other loop, so the track alternates groove and melody |
+Instruments (shared by every track):
+
+| Part | Sound |
+|------|-------|
+| Kick | Sine with a fast pitch drop (150 to 40 Hz) |
+| Snare | High-passed noise plus a short 190 Hz tone, on beats 2 and 4 |
+| Hi-hat | Short high-passed noise |
+| Bass | Sawtooth through a resonant low-pass with a filter "pluck" |
+| Arpeggio | Square wave with a 3/16 echo, 16th notes over the chord tones |
+| Lead | Two detuned sawtooths, low-passed |
+
+A track is 4 bars (64 sixteenth-note steps), looped. The first loop is groove only, then the lead melodies take turns.
+
+**Level 1** is hand-written: 128 BPM, A minor, Am F C G. Bass plays 8th notes alternating root and octave, hats play every 16th, and one melody alternates with a groove-only loop.
+
+**Levels 2 and up** are generated from the level number. The same level always gets the same track, so a retry sounds familiar, and the next level always sounds different.
+
+| Element | How it varies |
+|---------|---------------|
+| Key | Rotates through 7 minor keys (A, C, G, B, F, Bb, E) in steps of 3, so neighboring levels never share a key |
+| Chords | One of 8 minor-key progressions, e.g. i-VI-III-VII, i-iv-VI-v, VI-VII-i-i |
+| Tempo | 128 BPM + 1.5 per level, capped at 150 (reached at level 16), tracking the rising game speed |
+| Bass pattern | One of 5, e.g. root/octave 8ths, driving 16ths, gallop, syncopated |
+| Kick and hats | One of 3 patterns each |
+| Arpeggio order | One of 6 note orders over the chord |
+| Melody | Generated (below) |
+
+Melody generation (seeded random, deterministic per level):
+- Each bar takes one of 6 rhythm templates.
+- Notes on strong beats (steps 0 and 8, bar starts and the final note) are chord tones. The generator usually moves to the nearest chord tone that differs from the current note, and sometimes leaps further.
+- Notes between strong beats move by 1 or 2 scale steps.
+- Notes stay within the natural minor scale, in a range of about 1.5 octaves above the tonic.
+- Melody B repeats the first two bars of melody A and answers with two new bars (call and response). The lead plays A, then B, alternating.
+
+Checked over levels 2-60: all 59 tracks are distinct, all notes are in key, melodies don't overlap or run past the loop, and they span about an octave on average with under 3% repeated notes. Bass stays at MIDI 40 (82 Hz) or higher so it is audible on small speakers.
 
 Behavior:
 - Starts on the first tap (browsers block audio until a user gesture), fading in over 0.3 s.
-- Restarts from the top each time a level starts. Keeps playing through the level-complete screen.
+- Each level starts its own track from the top. The previous track keeps playing through the level-complete screen, then switches when the next level starts.
 - Stops with a 0.15 s fade on death, so the derez sound plays alone.
 - The audio context suspends when the tab is hidden and resumes when it is visible again.
 
@@ -189,7 +216,7 @@ Scheduling uses a 25 ms timer that queues notes up to 120 ms ahead on the audio 
 
 ### Jump sound
 A short rising blip, about 0.15 s, played on the frame the player leaves the ground:
-- A square wave sliding up a fifth, A5 to E6 (880 to 1319 Hz), in 60 ms. A5 and E6 are in the music's key, so the blip sits in tune with the track.
+- A square wave sliding up a fifth from the current track's tonic (A5 to E6 on level 1), in 60 ms. It follows the key of each level's track, so the blip stays in tune.
 - A quieter triangle wave doing the same slide an octave higher, for sparkle.
 
 It plays on actual jumps only, so taps in mid-air make no sound. A tap shortly before landing (input buffer) sounds once, when the jump happens. It is quieter than the derez sound and short enough to repeat often without tiring.
@@ -214,7 +241,7 @@ Done:
 - Syntax check of the inline script with Node.
 - Headless simulation: DOM and canvas stubbed, a bot reads obstacle positions and jumps. It completed 15 runs each of levels 1-4, 10-13 and 25-28, plus levels 40-41, covering every obstacle type. A bot that picks the wrong answer for moving blocks died in 5 of 5 runs, which confirms they are a real decision.
 
-- Audio, headless with a mock Web Audio API that rejects invalid values (non-finite numbers, exponential ramps to 0). Checked that music starts on the first tap, the jump sound plays once per actual jump (including buffered jumps) and not for mid-air taps, stays about 0.1 s ahead of the audio clock, stops on death, restarts on retry, and that the derez sound fires on the death frame. Also checked the speaker icon and M key toggle mute, and the icon tap doesn't jump. No errors.
+- Audio, headless with a mock Web Audio API that rejects invalid values (non-finite numbers, exponential ramps to 0). Checked that music starts on the first tap, the jump sound plays once per actual jump (including buffered jumps) and not for mid-air taps, stays about 0.1 s ahead of the audio clock, stops on death, restarts on retry, and that the derez sound fires on the death frame. Switching levels changes the track (for example, the arpeggio moves from A minor to B minor notes) without starting a second timer. Also checked the speaker icon and M key toggle mute, and the icon tap doesn't jump. No errors.
 
 Not yet done:
 - Visual check in a real browser and on a touch device.
@@ -229,4 +256,4 @@ Not yet done:
 
 ## 13. Possible Extensions (out of scope)
 
-Landing sound effect, music that speeds up with level, a pause button, a score or time-based leaderboard, variable-height jump, ceiling hazards, color themes per level.
+Landing sound effect, a pause button, a score or time-based leaderboard, variable-height jump, ceiling hazards, color themes per level.
