@@ -37,7 +37,7 @@ The title screen shows two mode buttons.
 
 | Mode | On death |
 |------|----------|
-| Normal | Tap to retry the same level (the original behavior). |
+| Normal | Tap anywhere to retry the same level (the original behavior). A small **MENU** button returns to the title screen, for touch devices without an Esc key. |
 | No Rez | The run ends. Two buttons: **RESTART** starts No Rez again from level 1. **PLAY NORMAL** switches to Normal and retries the level the run ended on. |
 
 The HUD shows the mode under the level number (red for No Rez). Each mode keeps its own best level, shown on the title buttons and in the HUD. The No Rez best is a true record of one unbroken run.
@@ -51,6 +51,7 @@ play --timer reaches 0--> complete --tap--> play (level+1)
   |
   +--hit barrier / fall into pit--> dead
         Normal: --tap--> play (same level)
+                --MENU--> title
         No Rez: --RESTART--> play (level 1, No Rez)
                 --PLAY NORMAL--> play (same level, Normal)
 ```
@@ -268,7 +269,7 @@ Done:
 
 - Audio, headless with a mock Web Audio API that rejects invalid values (non-finite numbers, exponential ramps to 0). Checked that music starts on the first tap, the jump sound plays once per actual jump (including buffered jumps) and not for mid-air taps, stays about 0.1 s ahead of the audio clock, stops on death, restarts on retry, and that the derez sound fires on the death frame. Switching levels changes the track (for example, the arpeggio moves from A minor to B minor notes) without starting a second timer. Also checked the speaker icon and M key toggle mute, and the icon tap doesn't jump. No errors.
 
-- Game modes, headless (23 checks): mode buttons by tap and keyboard, taps outside buttons ignored, the 0.5 s death delay, Normal retry, No Rez RESTART and PLAY NORMAL, separate best levels, R and Esc.
+- Game modes, headless (23 checks): mode buttons by tap and keyboard, taps outside buttons ignored, the 0.5 s death delay, Normal retry, No Rez RESTART and PLAY NORMAL, separate best levels, R and Esc. MENU button (8 checks): returns to the title after the 0.5 s delay, ignored during play and on the No Rez screen, and taps elsewhere still retry.
 
 Not yet done:
 - Visual check in a real browser and on a touch device.
@@ -280,7 +281,6 @@ Not yet done:
 - Difficulty at higher levels is untuned. Speed rises linearly, but obstacle spacing floors at 0.62 s, so levels beyond about 13 stop getting denser and only get faster. Spikes (level 10) and moving blocks (level 25) add variety but no extra density.
 - No pause control. A background tab pauses via `requestAnimationFrame`, but there is no in-game pause.
 - Normal's best level does not reflect a full run, since retries are unlimited. No Rez's best level does.
-- Touch devices have no Esc key, so there is no way back to the mode menu from Normal except reloading the page. A menu button on the Normal death screen would fix this.
 
 ## 13. Possible Extensions (out of scope)
 

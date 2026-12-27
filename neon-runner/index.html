@@ -405,6 +405,9 @@ function buttons() {
   ];
   return null;
 }
+// Small MENU button on the Normal death screen (touch devices have no Esc key).
+const MENU_BTN = { x: W / 2 - 70, y: 350, w: 140, h: 40 };
+const showMenuBtn = () => state === 'dead' && mode === 'normal';
 const menuReady = () => state === 'title' || stateTime > 0.5;   // avoid accidental double taps
 
 // ---------- Input ----------
@@ -438,6 +441,11 @@ canvas.addEventListener('pointerdown', e => {
   if (bs) {                          // on menu screens only the buttons respond
     const i = bs.findIndex(b => lx >= b.x && lx <= b.x + b.w && ly >= b.y && ly <= b.y + b.h);
     if (i >= 0) { sel = i; press(); }
+    return;
+  }
+  const mb = MENU_BTN;
+  if (showMenuBtn() && lx >= mb.x && lx <= mb.x + mb.w && ly >= mb.y && ly <= mb.y + mb.h) {
+    if (stateTime > 0.5) toTitle();
     return;
   }
   press();
@@ -841,6 +849,12 @@ function drawScene() {
     text('Reached level ' + level, W / 2, 228, 20, '#fff', 'center', 0);
     if (stateTime > 0.5 && Math.floor(performance.now() / 500) % 2) text('TAP TO RETRY LEVEL ' + level, W / 2, 290, 24, ORANGE);
     text('press R to restart from level 1, Esc for the mode menu', W / 2, 322, 14, 'rgba(255,255,255,0.6)', 'center', 0);
+    const mb = MENU_BTN;
+    ctx.globalAlpha = stateTime > 0.5 ? 1 : 0.4;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(mb.x, mb.y, mb.w, mb.h);
+    ctx.strokeStyle = CYAN; ctx.lineWidth = 1.5; ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
+    text('MENU', mb.x + mb.w / 2, mb.y + 27, 18, CYAN, 'center', 8);
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -856,7 +870,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Test hook (used for headless verification)
-window.__game = { buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; }, best, p, moverBottom, songFor: audio.songFor, get state() { return state; }, get obstacles() { return obstacles; }, startLevel, levelSpeed, levelDuration };
+window.__game = { MENU_BTN, buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; }, best, p, moverBottom, songFor: audio.songFor, get state() { return state; }, get obstacles() { return obstacles; }, startLevel, levelSpeed, levelDuration };
 })();
 </script>
 </body>
