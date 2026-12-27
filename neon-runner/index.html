@@ -45,7 +45,8 @@ function jumpPhysics(spd) {
   const gravity = 8 * JUMP_H / (t * t), half = gravity * SIM_DT / 2;
   // Launch speed that reaches exactly PEAK with fixed-step integration, so the
   // jump height is identical at every level (level 1 is unchanged: 806 px/s).
-  return { gravity, jumpV: half + Math.sqrt(half * half + 2 * gravity * PEAK) };
+  const launch = peak => half + Math.sqrt(half * half + 2 * gravity * peak);
+  return { gravity, jumpV: launch(PEAK), boostV: launch(PEAK * BOOST_GAIN) };
 }
 const BASE_SPEED = 340;              // px/s on level 1
 const SPEED_STEP = 0.05;             // +5% of base speed per level
@@ -56,10 +57,29 @@ const PLATFORM_H = 62;               // platform height above floor
 const PLATFORMS_FROM = 5;            // first level with platform pits
 const SPIKES_FROM = 10;              // first level with spike strips
 const MOVERS_FROM = 15;              // first level with moving blocks
+// From level 20, a new obstacle every 4 levels.
+const LASERS_FROM = 20;              // low laser beam: stay on the ground
+const CYCLES_FROM = 24;              // light cycle racing toward you
+const BOOSTS_FROM = 28;              // boost pad launching you over a tall wall
+const TRAPS_FROM = 32;               // floor that drops away as you approach
+const LASER_LOW = 40, LASER_THICK = 6; // beam bottom above the floor, beam thickness
+const CYCLE_BOOST = 0.6;             // light cycles move 1.6x the scroll speed
+const BOOST_GAIN = 1.75;             // boost pad jump height vs a normal jump
+const WALL_H = 150;                  // too tall for a normal jump (peak 118 px)
+const TRAP_WARN = 0.55;              // seconds before arrival that trap floor opens
 const MOVER_AMP = 90;                // px a moving block rises above the floor
 const MOVER_PERIOD = 1.3;            // seconds per up-down cycle
 
 const CYAN = '#00f0ff', ORANGE = '#ff8a1f', RED = '#ff2a4d', PURPLE = '#c040ff';
+const NEW_TYPES = [                  // level banners for each newly introduced type
+  { from: PLATFORMS_FROM, label: 'NEW: PLATFORMS', color: PURPLE },
+  { from: SPIKES_FROM, label: 'NEW: SPIKES', color: RED },
+  { from: MOVERS_FROM, label: 'NEW: MOVING BLOCKS', color: ORANGE },
+  { from: LASERS_FROM, label: 'NEW: LASERS', tip: 'Stay on the ground', color: RED },
+  { from: CYCLES_FROM, label: 'NEW: LIGHT CYCLES', tip: 'Faster than they look', color: ORANGE },
+  { from: BOOSTS_FROM, label: 'NEW: BOOST PADS', tip: "Run onto the pad, don't jump", color: PURPLE },
+  { from: TRAPS_FROM, label: 'NEW: TRAP FLOORS', tip: 'Watch the floor', color: RED },
+];
 
 const levelSpeed = n => BASE_SPEED * (1 + SPEED_STEP * (n - 1));
 const levelDuration = n => BASE_DURATION + DURATION_STEP * (n - 1);
@@ -660,6 +680,10 @@ function spawn() {
     ['plat', lv >= PLATFORMS_FROM ? 22 : 0],
     ['spike', lv >= SPIKES_FROM ? 16 : 0],
     ['mover', lv >= MOVERS_FROM ? 16 : 0],
+    ['laser', lv >= LASERS_FROM ? 12 : 0],
+    ['cycle', lv >= CYCLES_FROM ? 12 : 0],
+    ['boost', lv >= BOOSTS_FROM ? 10 : 0],
+    ['trap', lv >= TRAPS_FROM ? 12 : 0],
   ];
   let r = Math.random() * patterns.reduce((a, [, w]) => a + w, 0), kind;
   for (const [k, w] of patterns) { if ((r -= w) < 0) { kind = k; break; } }
@@ -686,6 +710,24 @@ function spawn() {
     const w = Math.round(reach * (0.18 + Math.random() * 0.08) / 16) * 16;
     obstacles.push({ type: 'spike', x, w });
     used = w;
+  } else if (kind === 'laser') {     // long low beam: too long to jump over, so stay down
+    const w = Math.round(reach * (0.65 + Math.random() * 0.2));
+    obstacles.push({ type: 'laser', x, w });
+    used = w;
+  } else if (kind === 'cycle') {     // light cycle; spawned further out so it arrives
+    // when a normal obstacle spawned now would, just faster across the screen
+    const w = 60, h = 18;
+    obstacles.push({ type: 'cycle', x: PX + (1 + CYCLE_BOOST) * (x - PX), w, h });
+    used = w;
+  } else if (kind === 'boost') {     // pad launches you; the wall sits under the boosted apex
+    const padW = 44, wallW = 26, apex = speed * phys.boostV / phys.gravity;
+    obstacles.push({ type: 'pad', x, w: padW });
+    obstacles.push({ type: 'bar', x: x + apex - wallW / 2, w: wallW, h: WALL_H, tall: true });
+    used = apex + wallW / 2;
+  } else if (kind === 'trap') {      // looks like floor, opens into a pit just before you
+    const w = reach * 0.34;
+    obstacles.push({ type: 'trap', x, w, open: false, openT: 0 });
+    used = w;
   } else {                           // block that moves up and down
     // The player's arrival time is fixed (constant speed, fixed x), so the
     // phase is set so the block is fully down (jump over) or fully up
@@ -703,7 +745,7 @@ function spawn() {
 // ---------- Geometry & fixed-step physics ----------
 const overGap = (cx, fraction = 1) => obstacles.some(o => {
   const x = (o.prevX ?? o.x) + (o.x - (o.prevX ?? o.x)) * fraction;
-  return o.type === 'gap' && cx > x && cx < x + o.w;
+  return (o.type === 'gap' || (o.type === 'trap' && o.open)) && cx > x && cx < x + o.w;
 });
 function platformUnder(prevFeet, feet) {
   if (feet < prevFeet) return null;
@@ -742,7 +784,7 @@ function overlapDuringStep(inequalities) {
   return lo < hi;
 }
 function sweptHit(o, prevFeet, feet) {
-  if (!['bar', 'spike', 'mover'].includes(o.type)) return false;
+  if (!['bar', 'spike', 'mover', 'laser', 'cycle'].includes(o.type)) return false;
   const l = PX - PW / 2 + 3, r = PX + PW / 2 - 3;
   const oldX = o.prevX ?? o.x, inset = o.type === 'spike' ? 4 : 0;
   const horizontal = [[r - oldX - inset, r - o.x - inset],
@@ -751,6 +793,11 @@ function sweptHit(o, prevFeet, feet) {
     const mb = moverBottom(o), prevBottom = o.prevBottom ?? mb;
     return overlapDuringStep([...horizontal, [prevFeet - (prevBottom - o.h), feet - (mb - o.h)],
       [prevBottom - (prevFeet - PH + 3), mb - (feet - PH + 3)]]);
+  }
+  if (o.type === 'laser') {          // hit only if the runner rises into the beam
+    const bottom = GROUND - LASER_LOW, top = bottom - LASER_THICK;
+    return overlapDuringStep([...horizontal, [prevFeet - top, feet - top],
+      [bottom - (prevFeet - PH + 3), bottom - (feet - PH + 3)]]);
   }
   const top = GROUND - (o.type === 'spike' ? 12 : o.h);
   return overlapDuringStep([...horizontal, [prevFeet - top, feet - top]]);
@@ -782,8 +829,14 @@ function update(dt) {
   scroll += speed * dt;
   const dx = speed * dt;
   for (const o of obstacles) {
-    o.prevX = o.x; o.x -= dx;
+    o.prevX = o.x; o.x -= o.type === 'cycle' ? dx * (1 + CYCLE_BOOST) : dx;
     if (o.type === 'mover') { o.prevBottom = moverBottom(o); o.age += dt; }
+    if (o.type === 'trap') {
+      if (!o.open && o.x - (PX + PW / 2) <= speed * TRAP_WARN) {
+        o.open = true; burst(o.x + o.w / 2, GROUND, RED, 14);
+      }
+      if (o.open) o.openT += dt;
+    }
   }
   levelTime = Math.min(duration, levelTime + dt);
   // Preserve the original speed, duration, spawn cut-off, weights and spacing.
@@ -792,6 +845,13 @@ function update(dt) {
     if (spawnIn <= 0) spawn();
   }
   p.buffer = Math.max(0, p.buffer - dt);
+  // Boost pad: running onto it on the floor launches a high jump (it beats a tap).
+  const pad = p.grounded && Math.abs(p.feet - GROUND) < 1 &&
+    obstacles.find(o => o.type === 'pad' && !o.used && PX > o.x && PX < o.x + o.w);
+  if (pad) {
+    pad.used = true; p.vy = -phys.boostV; p.grounded = false; p.coyote = 0; p.buffer = 0;
+    audio.jump(); burst(PX, p.feet, PURPLE, 16);
+  }
   if (p.grounded) p.coyote = 0.08; else p.coyote = Math.max(0, p.coyote - dt);
   if (p.buffer > 0 && p.coyote > 0) {
     p.vy = -phys.jumpV; p.grounded = false; p.coyote = 0; p.buffer = 0;
@@ -820,11 +880,12 @@ function update(dt) {
   // crossed the entire player between ticks. Platforms remain one-way.
   for (const o of obstacles) {
     if (sweptHit(o, prevFeet, p.feet)) {
-      die(o.type === 'spike' ? 'Hit spikes' : o.type === 'mover' ? 'Hit a moving block' : 'Hit a barrier'); return;
+      die({ spike: 'Hit spikes', mover: 'Hit a moving block', laser: 'Hit a laser', cycle: 'Hit a light cycle' }[o.type] ||
+        (o.tall ? 'Hit a wall' : 'Hit a barrier')); return;
     }
   }
   for (const o of obstacles) {
-    if (o.type !== 'plat' && !o.scored && o.x + o.w < PX - PW / 2) { o.scored = true; levelHazards++; }
+    if (o.type !== 'plat' && o.type !== 'pad' && !o.scored && o.x + o.w < PX - PW / 2) { o.scored = true; levelHazards++; }
   }
   obstacles = obstacles.filter(o => o.x + o.w > -50);
   if (levelTime + 1e-9 >= duration) { levelTime = duration; completeLevel(); }
@@ -865,7 +926,7 @@ function drawBackground() {
 
 function drawFloor() {
   // floor line with cut-outs for pits
-  const gaps = obstacles.filter(o => o.type === 'gap').sort((a, b) => a.x - b.x);
+  const gaps = obstacles.filter(o => o.type === 'gap' || (o.type === 'trap' && o.open)).sort((a, b) => a.x - b.x);
   // darken pits
   ctx.fillStyle = '#02040a';
   for (const o of gaps) ctx.fillRect(o.x, GROUND + 1, o.w, VH - OY - GROUND);
@@ -888,6 +949,20 @@ function drawFloor() {
   }
   ctx.stroke();
   noGlow();
+  for (const o of obstacles) {
+    if (o.type !== 'trap') continue;
+    if (!o.open) {                   // faint seams: the only hint before it opens
+      ctx.strokeStyle = 'rgba(255,42,77,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(o.x, GROUND + 2); ctx.lineTo(o.x, GROUND + 14);
+      ctx.moveTo(o.x + o.w, GROUND + 2); ctx.lineTo(o.x + o.w, GROUND + 14); ctx.stroke(); ctx.setLineDash([]);
+    } else if (o.openT < 0.5) {      // the floor slab drops away
+      const fall = 900 * o.openT * o.openT;
+      ctx.globalAlpha = 1 - o.openT * 2; glow(CYAN, 10);
+      ctx.strokeStyle = CYAN; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(o.x + 4, GROUND + fall); ctx.lineTo(o.x + o.w - 4, GROUND + fall + 6); ctx.stroke();
+      noGlow(); ctx.globalAlpha = 1;
+    }
+  }
 }
 
 function drawObstacles() {
@@ -920,6 +995,35 @@ function drawObstacles() {
       ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5;
       ctx.strokeRect(o.x, mb - o.h, o.w, o.h);
       ctx.beginPath(); ctx.moveTo(o.x + 6, mb - o.h / 2); ctx.lineTo(o.x + o.w - 6, mb - o.h / 2); ctx.stroke();
+    } else if (o.type === 'laser') {
+      const y = GROUND - LASER_LOW - LASER_THICK;
+      glow(RED, 18);
+      ctx.fillStyle = 'rgba(255,42,77,0.85)'; ctx.fillRect(o.x, y, o.w, LASER_THICK);
+      ctx.fillStyle = '#ffd0d8'; ctx.fillRect(o.x, y + 2, o.w, 2);           // hot core
+      for (const ex of [o.x, o.x + o.w]) {                                   // emitters
+        ctx.fillStyle = '#02040a'; ctx.strokeStyle = RED; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ex, y - 7); ctx.lineTo(ex + 7, y + 3); ctx.lineTo(ex, y + 13); ctx.lineTo(ex - 7, y + 3);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    } else if (o.type === 'cycle') {
+      const y = GROUND, x = o.x;
+      const g = ctx.createLinearGradient(x + o.w, 0, x + o.w + 160, 0);   // light trail
+      g.addColorStop(0, 'rgba(255,138,31,0.7)'); g.addColorStop(1, 'rgba(255,138,31,0)');
+      ctx.fillStyle = g; ctx.fillRect(x + o.w - 6, y - 12, 166, 4);
+      glow(ORANGE, 16); ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5;
+      ctx.fillStyle = 'rgba(255,138,31,0.25)';
+      ctx.beginPath();                                                       // body, nose to the left
+      ctx.moveTo(x, y - 6); ctx.lineTo(x + 14, y - o.h); ctx.lineTo(x + 40, y - o.h); ctx.lineTo(x + o.w, y - 8);
+      ctx.lineTo(x + o.w, y - 3); ctx.lineTo(x, y - 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const wx of [x + 12, x + o.w - 12]) { ctx.beginPath(); ctx.arc(wx, y - 6, 6, 0, Math.PI * 2); ctx.stroke(); }
+    } else if (o.type === 'pad') {
+      const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 120);
+      glow(PURPLE, 18); ctx.fillStyle = `rgba(192,64,255,${0.35 + 0.3 * pulse})`;   // purple = safe to step on
+      ctx.fillRect(o.x, GROUND - 6, o.w, 6);
+      ctx.strokeStyle = PURPLE; ctx.lineWidth = 2.5; ctx.strokeRect(o.x, GROUND - 6, o.w, 6);
+      ctx.globalAlpha = 0.5 + 0.5 * pulse; ctx.lineWidth = 3; ctx.beginPath();  // up chevrons
+      for (const dy of [12, 22]) { ctx.moveTo(o.x + 10, GROUND - dy + 6); ctx.lineTo(o.x + o.w / 2, GROUND - dy); ctx.lineTo(o.x + o.w - 10, GROUND - dy + 6); }
+      ctx.stroke(); ctx.globalAlpha = 1;
     } else if (o.type === 'plat') {
       const y = GROUND - o.h;
       glow(PURPLE, 16);
@@ -1003,6 +1107,13 @@ function drawMenuBtn(mb) {
   ctx.strokeStyle = 'rgba(0,240,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
   text('MENU', mb.x + mb.w / 2, mb.y + mb.h / 2 + 6, 16, 'rgba(0,240,255,0.65)', 'center', 0);
   ctx.globalAlpha = 1;
+}
+
+function drawNewBanner(cx, y) {
+  const t = NEW_TYPES.find(n => n.from === level);
+  if (!t) return;
+  text(t.label, cx, y, 22, t.color, 'center', 12);
+  if (t.tip) text(t.tip, cx, y + 26, 15, '#fff', 'center', 0);
 }
 
 function drawButtons(bs) {
@@ -1111,9 +1222,7 @@ function drawOverlayTall() {
       ctx.globalAlpha = Math.min(1, (1.8 - stateTime) * 2);
       text('LEVEL ' + level, cx, sky * 0.62, 54, CYAN, 'center', 22);
       text(duration + ' SECONDS', cx, sky * 0.62 + 36, 20, '#fff', 'center', 0);
-      if (level === PLATFORMS_FROM) text('NEW: PLATFORMS', cx, sky * 0.62 + 70, 22, PURPLE, 'center', 12);
-      if (level === SPIKES_FROM) text('NEW: SPIKES', cx, sky * 0.62 + 70, 22, RED, 'center', 12);
-      if (level === MOVERS_FROM) text('NEW: MOVING BLOCKS', cx, sky * 0.62 + 70, 22, ORANGE, 'center', 12);
+      drawNewBanner(cx, sky * 0.62 + 70);
       if (level === 1) text('TAP ANYWHERE TO JUMP', cx, below(0.3), 18, 'rgba(255,255,255,0.7)', 'center', 0);
       ctx.globalAlpha = 1;
     }
@@ -1174,9 +1283,7 @@ function drawOverlay() {
     ctx.globalAlpha = Math.min(1, (1.8 - stateTime) * 2);
     text('LEVEL ' + level, cx, y0 - 20, 54, CYAN, 'center', 22);
     text(duration + ' SECONDS', cx, y0 + 15, 20, '#fff', 'center', 0);
-    if (level === PLATFORMS_FROM) text('NEW: PLATFORMS', cx, y0 + 50, 22, PURPLE, 'center', 12);
-    if (level === SPIKES_FROM) text('NEW: SPIKES', cx, y0 + 50, 22, RED, 'center', 12);
-    if (level === MOVERS_FROM) text('NEW: MOVING BLOCKS', cx, y0 + 50, 22, ORANGE, 'center', 12);
+    drawNewBanner(cx, y0 + 50);
     ctx.globalAlpha = 1;
   }
   if (state === 'complete') {
@@ -1243,7 +1350,7 @@ function uiRect(name) {               // CSS-pixel rect of a canvas control (tes
   const b = name === 'menu' ? (showMenuBtn() ? menuBtn() : null) : name === 'colour' ? colourBtn() : (buttons() || [])[name];
   return toCss(b, ui.z, uiTop());
 }
-window.__game = { uiRect, get layout() { return { VH, OY, ui, cssScale }; }, get newColour() { return newColour; }, buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; },
+window.__game = { NEW_TYPES, get phys() { return phys; }, uiRect, get layout() { return { VH, OY, ui, cssScale }; }, get newColour() { return newColour; }, buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; },
   best, p, moverBottom, songFor: audio.songFor, get state() { return state; },
   get obstacles() { return obstacles; }, get levelTime() { return levelTime; },
   get score() { return score(); }, get attempt() { return attempt; }, get reduced() { return reduced; },
