@@ -29,6 +29,10 @@ const SPEED_STEP = 0.05;             // +5% of base speed per level
 const BASE_DURATION = 20;            // seconds on level 1
 const DURATION_STEP = 1;             // +1 second per level
 const PLATFORM_H = 62;               // platform height above floor
+const SPIKES_FROM = 10;              // first level with spike strips
+const MOVERS_FROM = 25;              // first level with moving blocks
+const MOVER_AMP = 90;                // px a moving block rises above the floor
+const MOVER_PERIOD = 1.3;            // seconds per up-down cycle
 
 const CYAN = '#00f0ff', ORANGE = '#ff8a1f', RED = '#ff2a4d', PURPLE = '#c040ff';
 
@@ -96,26 +100,46 @@ canvas.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
 function spawn() {
   const x = W + 40;
   const lv = level;
-  const r = Math.random();
+  const patterns = [
+    ['bar', 40], ['double', 18], ['pit', 20],
+    ['plat', lv >= 2 ? 22 : 0],
+    ['spike', lv >= SPIKES_FROM ? 16 : 0],
+    ['mover', lv >= MOVERS_FROM ? 16 : 0],
+  ];
+  let r = Math.random() * patterns.reduce((a, [, w]) => a + w, 0), kind;
+  for (const [k, w] of patterns) { if ((r -= w) < 0) { kind = k; break; } }
   let used;                          // width consumed in px
-  if (r < 0.40) {                    // single barrier
+  if (kind === 'bar') {              // single barrier
     const w = 22 + Math.random() * 8, h = 34 + Math.random() * 24;
     obstacles.push({ type: 'bar', x, w, h });
     used = w;
-  } else if (r < 0.58) {             // double barrier, clearable in one jump
+  } else if (kind === 'double') {    // double barrier, clearable in one jump
     const w = 22, h = 34 + Math.random() * 16, sep = speed * 0.17;
     obstacles.push({ type: 'bar', x, w, h });
     obstacles.push({ type: 'bar', x: x + w + sep, w, h });
     used = w * 2 + sep;
-  } else if (r < 0.78 || lv < 2) {   // pit
+  } else if (kind === 'pit') {
     const w = speed * 0.34;
     obstacles.push({ type: 'gap', x, w });
     used = w;
-  } else {                           // pit with a small platform in the middle
+  } else if (kind === 'plat') {      // pit with a small platform in the middle
     const g = speed * 0.16, pw = speed * 0.26;
     obstacles.push({ type: 'gap', x, w: g * 2 + pw });
     obstacles.push({ type: 'plat', x: x + g, w: pw, h: PLATFORM_H });
     used = g * 2 + pw;
+  } else if (kind === 'spike') {     // low, wide strip of spikes on the floor
+    const w = Math.round(speed * (0.18 + Math.random() * 0.08) / 16) * 16;
+    obstacles.push({ type: 'spike', x, w });
+    used = w;
+  } else {                           // block that moves up and down
+    // The player's arrival time is fixed (constant speed, fixed x), so the
+    // phase is set so the block is fully down (jump over) or fully up
+    // (stay on the ground and run under) when the player reaches it.
+    const w = 34, h = 30;
+    const arrive = (x + w / 2 - PX) / speed;
+    const up = Math.random() < 0.5;
+    obstacles.push({ type: 'mover', x, w, h, age: 0, arrive, phase: up ? Math.PI : 0 });
+    used = w;
   }
   const rest = Math.max(0.62, 1.15 - 0.04 * lv) + Math.random() * 0.4;  // seconds of breathing room
   spawnIn = used + speed * rest;
@@ -136,6 +160,10 @@ function supportAt(feet) {
     if (o.type === 'plat' && PX + PW / 2 > o.x && PX - PW / 2 < o.x + o.w && Math.abs(feet - (GROUND - o.h)) < 1) return true;
   }
   return Math.abs(feet - GROUND) < 1 && !overGap(PX);
+}
+function moverBottom(o) {            // y of a moving block's underside
+  const off = MOVER_AMP * (1 - Math.cos(2 * Math.PI * (o.age - o.arrive) / MOVER_PERIOD + o.phase)) / 2;
+  return GROUND - off;
 }
 function burst(x, y, color, n) {
   for (let i = 0; i < n; i++) {
@@ -164,7 +192,7 @@ function update(dt) {
 
   scroll += speed * dt;
   const dx = speed * dt;
-  for (const o of obstacles) o.x -= dx;
+  for (const o of obstacles) { o.x -= dx; if (o.type === 'mover') o.age += dt; }
   obstacles = obstacles.filter(o => o.x + o.w > -50);
 
   if (state === 'play') {
@@ -208,8 +236,12 @@ function update(dt) {
   if (state === 'play') {
     const l = PX - PW / 2 + 3, r = PX + PW / 2 - 3, t = p.feet - PH + 3, b = p.feet;
     for (const o of obstacles) {
-      if (o.type !== 'bar') continue;
-      if (r > o.x && l < o.x + o.w && b > GROUND - o.h && t < GROUND) { die(); return; }
+      if (r <= o.x || l >= o.x + o.w) continue;
+      let hit = false;
+      if (o.type === 'bar') hit = b > GROUND - o.h;
+      else if (o.type === 'spike') hit = r > o.x + 4 && l < o.x + o.w - 4 && b > GROUND - 12;
+      else if (o.type === 'mover') { const mb = moverBottom(o); hit = b > mb - o.h && t < mb; }
+      if (hit) { die(); return; }
     }
     if (levelTime >= duration) { state = 'complete'; stateTime = 0; burst(PX, p.feet - 20, ORANGE, 40); }
   }
@@ -283,6 +315,28 @@ function drawObstacles() {
       ctx.fillRect(o.x, GROUND - o.h, o.w, o.h);
       ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5;
       ctx.strokeRect(o.x, GROUND - o.h, o.w, o.h);
+    } else if (o.type === 'spike') {
+      glow(RED, 14);
+      ctx.fillStyle = 'rgba(255,42,77,0.25)';
+      ctx.strokeStyle = RED; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let sx = o.x; sx < o.x + o.w - 1; sx += 16) {
+        ctx.moveTo(sx, GROUND); ctx.lineTo(sx + 8, GROUND - 20); ctx.lineTo(sx + 16, GROUND);
+      }
+      ctx.fill(); ctx.stroke();
+    } else if (o.type === 'mover') {
+      const mb = moverBottom(o), cx = o.x + o.w / 2;
+      noGlow();                      // faint rail shows the travel range
+      ctx.strokeStyle = 'rgba(255,138,31,0.35)'; ctx.lineWidth = 1;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.moveTo(cx, GROUND - MOVER_AMP - o.h); ctx.lineTo(cx, GROUND); ctx.stroke();
+      ctx.setLineDash([]);
+      glow(ORANGE, 18);
+      ctx.fillStyle = 'rgba(255,138,31,0.3)';
+      ctx.fillRect(o.x, mb - o.h, o.w, o.h);
+      ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5;
+      ctx.strokeRect(o.x, mb - o.h, o.w, o.h);
+      ctx.beginPath(); ctx.moveTo(o.x + 6, mb - o.h / 2); ctx.lineTo(o.x + o.w - 6, mb - o.h / 2); ctx.stroke();
     } else if (o.type === 'plat') {
       const y = GROUND - o.h;
       glow(PURPLE, 16);
@@ -373,6 +427,8 @@ function draw() {
     ctx.globalAlpha = Math.min(1, (1.8 - stateTime) * 2);
     text('LEVEL ' + level, W / 2, 170, 54, CYAN, 'center', 22);
     text(duration + ' SECONDS', W / 2, 205, 20, '#fff', 'center', 0);
+    if (level === SPIKES_FROM) text('NEW: SPIKES', W / 2, 240, 22, RED, 'center', 12);
+    if (level === MOVERS_FROM) text('NEW: MOVING BLOCKS', W / 2, 240, 22, ORANGE, 'center', 12);
     ctx.globalAlpha = 1;
   }
   if (state === 'complete') {
@@ -400,7 +456,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Test hook (used for headless verification)
-window.__game = { p, get state() { return state; }, get obstacles() { return obstacles; }, startLevel, levelSpeed, levelDuration };
+window.__game = { p, moverBottom, get state() { return state; }, get obstacles() { return obstacles; }, startLevel, levelSpeed, levelDuration };
 })();
 </script>
 </body>
