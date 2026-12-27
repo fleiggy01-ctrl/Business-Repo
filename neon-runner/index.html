@@ -2,160 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#02040a">
 <title>Neon Runner</title>
 <style>
-  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #02040a; color: #ecf9fb; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; min-height: 100%; }
-  body { background: #02040a; }
-  #app { height: 100vh; height: 100dvh; min-height: 320px; display: flex; flex-direction: column;
-    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
-      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); gap: 8px; }
-  .toolbar, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .toolbar { justify-content: space-between; }
-  .brand { color: #00f0ff; font-weight: 850; font-size: clamp(15px, 3.4vw, 20px); letter-spacing: .09em; }
-  .actions { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
-  button, select { font: inherit; font-weight: 650; color: #eafaff; background: #10232c;
-    border: 1px solid #286471; border-radius: 8px; min-height: 44px; padding: 8px 12px; cursor: pointer; }
-  @media (hover: hover) { button:hover:not(:disabled) { background: #18414b; } }
-  button:disabled { opacity: .45; cursor: default; }
-  button:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid #ffb35d; outline-offset: 2px; }
-  #hud { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
-  #hud strong { color: #00f0ff; }
-  #progress { flex: 1 1 120px; min-width: 60px; height: 8px; accent-color: #00f0ff; }
-  #play-area { position: relative; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center;
-    overflow: hidden; isolation: isolate; border: 1px solid #14333b; border-radius: 10px; background: #050912; }
-  canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; max-width:100%; max-height:100%; }
-  #play-area.playing { touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  #overlay { position: absolute; inset: 0; display: flex; overflow: auto; padding: clamp(8px, 2vw, 24px);
-    background: rgba(2, 4, 10, .88); flex-direction: column; align-items: center; }
-  #overlay[hidden], [hidden] { display: none !important; }
-  #panel { width: min(100%, 620px); margin: auto; display: grid; gap: 12px; text-align: center; }
-  #panel h1, #panel h2 { font-size: clamp(22px, 5vw, 42px); line-height: 1.1; margin: 0; color: #00f0ff; }
-  #panel p { margin: 0; color: #b8cbd2; line-height: 1.4; font-size: 14px; }
-  #panel .summary { color: #fff; font-size: 16px; font-weight: 650; }
-  .menu-actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 160px),1fr)); gap: 8px; }
-  .menu-actions button { min-height: 52px; display: grid; gap: 3px; place-content: center; }
-  .menu-actions button small { font-weight: 400; font-size: 12px; }
-  .primary { background: #006674; border-color: #00e5f0; color: #fff; }
-  .danger { border-color: #ff5973; }
-  .details { border:1px solid #25414a; border-radius:8px; padding:10px; display:grid; gap:8px; text-align:left; }
-  .details label { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:14px; }
-  .details select { max-width:100%; }
-  #overlay.title { background: radial-gradient(ellipse at 50% 40%, rgba(0,60,72,.35), rgba(2,4,10,.72) 70%); }
-  .title-screen { width: min(100%, 760px); margin: auto; display: grid; gap: clamp(10px, 2.4vh, 22px); text-align: center; }
-  #panel .logo { margin: 0; font-family: "Orbitron", "Eurostile", "Bank Gothic", "Arial Black", system-ui, sans-serif;
-    font-weight: 900; font-size: clamp(44px, 12vw, 96px); line-height: 1; letter-spacing: .12em; text-transform: uppercase;
-    color: #e9feff; text-shadow: 0 0 6px #00f0ff, 0 0 18px #00f0ff, 0 0 42px #0094a8; }
-  #panel .logo span { display: block; font-size: .42em; letter-spacing: .62em; margin-top: .25em; color: #00f0ff; text-shadow: 0 0 10px #00b8c8; }
-  .logo-line { height: 2px; width: min(70%, 420px); margin: 0 auto; background: linear-gradient(90deg, transparent, #00f0ff, transparent);
-    box-shadow: 0 0 12px #00f0ff; animation: line-pulse 2.4s ease-in-out infinite; }
-  @keyframes line-pulse { 0%, 100% { opacity: .45; transform: scaleX(.7); } 50% { opacity: 1; transform: scaleX(1); } }
-  .tagline { margin: 0; color: #9fdbe3; font-size: clamp(13px, 2.2vw, 16px); letter-spacing: .18em; text-transform: uppercase; }
-  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2vw, 18px); }
-  .mode-card { --c: #00f0ff; --glow: rgba(0,240,255,.35); position: relative; display: grid; gap: 8px; justify-items: center;
-    padding: clamp(14px, 3vh, 26px) 14px; min-height: 0; border: 2px solid var(--c); border-radius: 14px; color: #fff;
-    background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.55)); box-shadow: 0 0 0 transparent;
-    transition: transform .15s ease, box-shadow .15s ease, background .15s ease; text-transform: uppercase; }
-  .mode-card.norez { --c: #ff2a4d; --glow: rgba(255,42,77,.4); }
-  .mode-card:focus-visible, .mode-card.selected { box-shadow: 0 0 22px var(--glow), inset 0 0 18px var(--glow); outline: none; }
-  @media (hover: hover) { .mode-card:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 0 26px var(--glow), inset 0 0 18px var(--glow);
-    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.5)); } }
-  .mode-card .key { position: absolute; top: 8px; left: 10px; font-size: 11px; color: var(--c); opacity: .75; letter-spacing: .1em; }
-  .mode-card .icon { width: 88px; height: 55px; }
-  .mode-card .name { font-family: "Orbitron", "Eurostile", "Arial Black", system-ui, sans-serif; font-weight: 900;
-    font-size: clamp(22px, 4.4vw, 34px); letter-spacing: .1em; color: var(--c); text-shadow: 0 0 12px var(--c); }
-  .mode-card .rule { font-size: 13px; font-weight: 500; color: #d6eef2; text-transform: none; letter-spacing: .02em; }
-  .mode-card .best { font-size: 12px; font-weight: 600; color: var(--c); border: 1px solid var(--c); border-radius: 999px; padding: 3px 10px; letter-spacing: .12em; }
-  .continue { justify-self: center; display: flex; align-items: center; gap: 12px; padding: 10px 22px; border: 1px solid #c040ff; border-radius: 999px;
-    background: rgba(70,10,110,.45); color: #f3e2ff; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-  .menu-actions button.continue { display: grid; grid-template-columns: auto auto; column-gap: 14px; row-gap: 2px; align-items: center; justify-content: center; text-align: left; }
-  .continue::before { content: ""; grid-row: span 2; border-left: 12px solid #c040ff; border-top: 8px solid transparent; border-bottom: 8px solid transparent;
-    filter: drop-shadow(0 0 6px #c040ff); }
-  .continue small { font-weight: 500; color: #d9b8f5; letter-spacing: .04em; text-transform: none; }
-  @media (hover: hover) { .continue:hover { background: rgba(110,20,160,.55); box-shadow: 0 0 18px rgba(192,64,255,.5); } }
-  .hint { margin: 0; color: #8fb3bb; font-size: 13px; }
-  .hint kbd { font: inherit; font-weight: 700; color: #dffcff; border: 1px solid #2f6a76; border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; margin: 0 2px; }
-  .hint .touch { display: none; }
-  @media (hover: none) and (pointer: coarse) { .hint .keys, .mode-card .key { display: none; } .hint .touch { display: inline; } }
-  .records { justify-self: center; width: min(100%, 520px); text-align: left; color: #b8cbd2; font-size: 13px; }
-  .records summary { cursor: pointer; text-align: center; color: #7fb6c0; letter-spacing: .14em; text-transform: uppercase; font-size: 12px;
-    min-height: 44px; display: flex; align-items: center; justify-content: center; list-style: none; }
-  .records summary::-webkit-details-marker { display: none; }
-  .records[open] summary { color: #00f0ff; }
-  .records .details { margin-top: 4px; background: rgba(2,8,14,.85); }
-  .records .details p { margin: 0; }
-  @media (max-width: 520px) { .modes { grid-template-columns: 1fr; } .mode-card { grid-template-columns: auto 1fr; justify-items: start; text-align: left; column-gap: 14px; }
-    .mode-card .icon { grid-row: span 3; align-self: center; } .mode-card .key { display: none; } }
-  @media (orientation:landscape) and (max-height:480px) { .title-screen { gap: 8px; } #panel .logo { font-size: clamp(30px, 11vh, 52px); }
-    .mode-card { padding: 10px; gap: 4px; } .mode-card .icon { display: none; } .tagline { display: none; } }
-  @media (prefers-reduced-motion: reduce) { .logo-line { animation: none; } .mode-card { transition: none; } }
-  #intro { position: absolute; top: 12%; left: 0; right: 0; text-align: center; pointer-events:none; font-weight: 850;
-    font-size: clamp(20px,4vw,36px); color: #00f0ff; text-shadow: 0 0 12px #008a93; }
-  .controls { justify-content: space-between; }
-  #jump-btn { flex:1; min-height: 48px; background: #005966; border-color: #00e5f0; touch-action: none;
-    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  /* The jump control must not change look on press: no hover tint, no focus ring. */
-  #jump-btn:hover, #jump-btn:active, #jump-btn:focus, #jump-btn:focus-visible { background: #005966; outline: none; }
-  [tabindex="-1"]:focus { outline: none; }
-  #status { font-size: 13px; color:#a9c6ce; min-width:0; overflow-wrap:anywhere; }
-  #status:empty { display:none; }
-  .sr-only { position:absolute; width:1px; height:1px; padding:0; clip:rect(0,0,0,0); overflow:hidden; white-space:nowrap; }
-  @media (orientation:portrait) {
-    #app { gap:10px; }
-    #play-area { flex:1; }
-    .toolbar { align-items:flex-start; flex-direction:column; }
-    .actions { width:100%; }
-    .actions button { flex:1 1 auto; }
-    #hud { gap:4px 12px; }
-    #progress { flex-basis:100%; }
-    #jump-btn { min-height:64px; }
-  }
-  @media (orientation:landscape) and (max-height:480px) {
-    #app { gap:4px; padding: max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right))
-      max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left)); }
-    .toolbar button { padding: 5px 8px; }
-    #hud { font-size:12px; gap:3px 10px; }
-    #panel { gap:6px; }
-    #panel h1, #panel h2 { font-size:24px; }
-    #panel p { font-size:13px; }
-    #jump-btn { min-height:44px; }
-  }
-  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+  html, body { margin: 0; width: 100%; height: 100%; background: #02040a; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; outline: none; }
 </style>
 </head>
 <body>
-<main id="app">
-  <header class="toolbar">
-    <span class="brand">NEON RUNNER</span>
-    <div class="actions" aria-label="Game controls">
-      <button id="pause-btn" type="button" disabled>Pause</button>
-      <button id="restart-btn" type="button" disabled>Restart</button>
-      <button id="home-btn" type="button" disabled>Menu</button>
-      <button id="sound-btn" type="button" aria-pressed="true">Sound on</button>
-      <button id="effects-btn" type="button" aria-pressed="false">Effects full</button>
-      <button id="fullscreen-btn" type="button" hidden>Fullscreen</button>
-    </div>
-  </header>
-  <section id="hud" aria-label="Run statistics" hidden>
-    <strong id="hud-level">Level 1</strong><span id="hud-mode"></span>
-    <span id="hud-time"></span><span id="hud-score"></span><span id="hud-attempt"></span>
-    <span id="hud-speed"></span><progress id="progress" value="0" max="1" aria-label="Level progress"></progress>
-  </section>
-  <section id="play-area" aria-label="Game area">
-    <canvas id="c" role="img" aria-label="Neon runner crossing barriers, pits and platforms"></canvas>
-    <div id="intro" aria-hidden="true" hidden></div>
-    <section id="overlay" aria-label="Game menu">
-      <div id="panel"></div>
-    </section>
-  </section>
-  <footer class="controls">
-    <button id="jump-btn" type="button" hidden>Jump · Space / tap</button>
-    <span id="status" role="status" aria-live="polite"></span>
-    <span id="announce" class="sr-only" role="status" aria-live="polite"></span>
-  </footer>
-</main>
+<canvas id="c" role="img" aria-label="Neon Runner game"></canvas>
 <script>
 (() => {
 'use strict';
@@ -481,28 +342,60 @@ const audio = (() => {
   return { songFor, unlock, startMusic, stopMusic, jump, derez, toggleMute, get muted() { return muted; } };
 })();
 
-// ---------- Canvas & UI ----------
-const $ = id => document.getElementById(id);
-const canvas = $('c'), ctx = canvas.getContext('2d'), playArea = $('play-area');
-const overlay = $('overlay'), panel = $('panel'), intro = $('intro');
-const pauseBtn = $('pause-btn'), restartBtn = $('restart-btn'), homeBtn = $('home-btn');
-const soundBtn = $('sound-btn'), effectsBtn = $('effects-btn'), fullscreenBtn = $('fullscreen-btn');
-const jumpBtn = $('jump-btn'), hud = $('hud'), status = $('status');
-const progressBar = $('progress'), announce = $('announce');
-const hudLevel = $('hud-level'), hudMode = $('hud-mode'), hudTime = $('hud-time');
-const hudScore = $('hud-score'), hudAttempt = $('hud-attempt'), hudSpeed = $('hud-speed');
+// ---------- Canvas & screen layout ----------
+// The world is always 960 logical px wide, so reaction distance is the same on
+// every device. The canvas fills the full screen width; the logical view height
+// VH follows the screen's aspect ratio, and the 540 px tall world band sits
+// inside it (centred when there is spare height, top cropped when there is not).
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+const MIN_VH = 400;                  // ultra-wide screens letterbox at the sides instead
+let VH = H, OY = 0, cssScale = 1;
+// UI layout: 'wide' is the original layout; 'tall' (portrait) stacks the
+// buttons and zooms the UI so text stays readable.
+let ui = { tall: false, z: 1, UW: W, top: 0 };
 function resize() {
-  const s = Math.min(playArea.clientWidth / W, playArea.clientHeight / H);
-  if (!(s > 0)) return;
+  const vw = window.innerWidth || W, vh = window.innerHeight || H;
+  VH = Math.max(MIN_VH, W * vh / vw);
+  cssScale = Math.min(vw / W, vh / VH);
+  // Spare height goes mostly above the world (room for menus), a quarter below.
+  OY = VH >= H ? Math.round((VH - H) * 0.75) : VH - H;
   const dpr = Math.min(window.devicePixelRatio || 1, 2); // cap framebuffer cost on high-DPI phones
-  canvas.style.width = W * s + 'px';
-  canvas.style.height = H * s + 'px';
-  canvas.width = Math.max(1, Math.round(W * s * dpr));
-  canvas.height = Math.max(1, Math.round(H * s * dpr));
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  canvas.style.width = W * cssScale + 'px';
+  canvas.style.height = VH * cssScale + 'px';
+  canvas.width = Math.max(1, Math.round(W * cssScale * dpr));
+  canvas.height = Math.max(1, Math.round(VH * cssScale * dpr));
+  const tall = VH > 760;
+  // Short landscape screens shrink the UI a little so menus stay above the floor.
+  const z = tall ? Math.min(1.9, VH / 620) : Math.min(1, VH / H);
+  ui = { tall, z, UW: W / z, top: VH >= H ? OY : -40 * z };
+}
+// Top of the UI layer for the current screen. Portrait sits menus just above
+// the floor line; landscape uses the original 540-tall layout.
+function uiTop() {
+  if (!ui.tall) return ui.top;
+  const bottom = state === 'title' ? 610 : state === 'dead' ? (mode === 'norez' ? 490 : 420) : state === 'play' ? 210 : 300;
+  return Math.max(0, OY + GROUND - 20 - bottom * ui.z);
 }
 addEventListener('resize', resize);
-if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(playArea);
+addEventListener('orientationchange', () => setTimeout(resize, 100));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+resize();
+
+// ---------- Fullscreen ----------
+const docEl = document.documentElement || {};
+const fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+  typeof (docEl.requestFullscreen || docEl.webkitRequestFullscreen) === 'function';
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFullscreen() {
+  if (!fsSupported) return;
+  try {
+    const r = isFullscreen() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+      : (docEl.requestFullscreen || docEl.webkitRequestFullscreen).call(docEl, { navigationUI: 'hide' });
+    if (r && r.catch) r.catch(() => {});
+  } catch (_) {}
+}
+document.addEventListener('fullscreenchange', resize);
+document.addEventListener('webkitfullscreenchange', resize);
 
 // ---------- State & saved progress ----------
 let state = 'title'; // title | play | paused | complete | dead
@@ -555,10 +448,10 @@ let saveFailed = false;
 function persist() {
   saveFailed = !writeStorage(SAVE_KEY, JSON.stringify(saved));
   for (const m of modes) writeStorage(BEST_KEY[m], best[m]);
-  if (saveFailed) status.textContent = 'Storage unavailable: progress is kept for this session only.';
 }
 let scroll = 0, obstacles = [], spawnIn = 0, trail = [], particles = [], shake = 0;
 let bankedScore = 0, levelHazards = 0, attempt = 0, deathReason = '', pauseReason = '';
+let newColour = '';                  // colour unlocked by the level just cleared
 let last = performance.now(), accumulator = 0;
 const STEP = 1 / 60, MAX_CATCHUP = 0.5;
 const p = { feet: GROUND, vy: 0, grounded: true, coyote: 0, buffer: 0 };
@@ -582,7 +475,6 @@ function startLevel(n, retry = false) {
   state = 'play'; stateTime = 0; accumulator = 0; last = performance.now();
   saveReached(); saveCheckpoint(); persist();
   audio.stopMusic(0.05); audio.startMusic(n);
-  syncUI(true);
 }
 function startMode(m) {
   mode = m; bankedScore = 0; startLevel(1);
@@ -599,20 +491,21 @@ function toTitle() {
   obstacles = []; trail = []; particles = []; shake = 0;
   Object.assign(p, { feet: GROUND, vy: 0, grounded: true, coyote: 0, buffer: 0 });
   sel = mode === 'norez' ? 1 : 0;
-  audio.stopMusic(0.2); syncUI(true);
+  audio.stopMusic(0.2);
 }
 function pause(reason = 'Paused') {
   if (state !== 'play') return;
   state = 'paused'; pauseReason = reason; p.buffer = 0; accumulator = 0;
-  audio.stopMusic(0.08); syncUI(true);
+  audio.stopMusic(0.08);
 }
 function resume() {
   if (state !== 'paused' || document.hidden) return;
   audio.unlock(); state = 'play'; accumulator = 0; last = performance.now();
-  audio.startMusic(level); syncUI(true);
+  audio.startMusic(level);
 }
 function completeLevel() {
   if (state !== 'play') return;
+  const hadColours = new Set(COSMETICS.filter(c => c.available()).map(c => c.id));
   bankedScore += levelHazards * 10 + 100;
   saved.stats.clears++; saved.stats.hazards += levelHazards;
   if (attempt === 1) saved.stats.firstTry++;
@@ -622,230 +515,94 @@ function completeLevel() {
   saveReached(); saveCheckpoint(level + 1, 0); persist();
   state = 'complete'; stateTime = 0;
   audio.stopMusic(0.18); burst(PX, p.feet - 20, ORANGE, 40);
-  syncUI(true);
+  const fresh = COSMETICS.find(c => c.available() && !hadColours.has(c.id));
+  newColour = fresh ? fresh.label.split(' ')[0] : '';
 }
 
 // ---------- Menus & input ----------
-function action(label, sub, act, style = '') { return { label, sub, act, style }; }
+// Buttons are drawn on the canvas, in UI coordinates (see `ui`).
 function buttons() {
-  if (state === 'title') {
-    const bs = [
-      action('Normal', saved.checkpoint ? 'New run from level 1' : 'Retry each level', () => startMode('normal'), 'primary'),
-      action('No Rez', 'One life per run', () => startMode('norez'), 'danger'),
-    ];
-    if (saved.checkpoint) bs.push(action('Continue Normal', 'Level ' + saved.checkpoint.level + ' · ' + saved.checkpoint.score + ' points', continueNormal));
-    return bs;
-  }
-  if (state === 'dead' && mode === 'norez') return [
-    action('Restart No Rez', 'From level 1', () => startMode('norez'), 'danger'),
-    action('Play Normal', 'Level ' + level + ' · replaces Normal checkpoint', () => { mode = 'normal'; bankedScore = 0; startLevel(level); }, 'primary'),
+  const tall = ui.tall, UW = ui.UW, bw = 300, bh = 112, gap = 40;
+  const pos = (i, y0) => tall ? { x: (UW - bw) / 2, y: y0 + i * (bh + 22), w: bw, h: bh }
+    : { x: i === 0 ? UW / 2 - bw - gap / 2 : UW / 2 + gap / 2, y: y0, w: bw, h: bh };
+  if (state === 'title') return [
+    { ...pos(0, tall ? 190 : 214), color: CYAN, label: 'NORMAL', sub: 'Derezzed: retry the level',
+      info: 'Best level: ' + best.normal, act: () => startMode('normal') },
+    { ...pos(1, tall ? 190 : 214), color: RED, label: 'NO REZ', sub: 'Derezzed: the run is over',
+      info: 'Best level: ' + best.norez, act: () => startMode('norez') },
   ];
-  if (state === 'dead') return [action('Retry level ' + level, 'Keep your run', () => startLevel(level, true), 'primary')];
-  if (state === 'complete') return [action('Next level', 'Level ' + (level + 1), () => startLevel(level + 1), 'primary')];
-  if (state === 'paused') return [action('Resume', 'Continue from here', resume, 'primary')];
+  if (state === 'dead' && mode === 'norez') return [
+    { ...pos(0, tall ? 220 : 236), color: RED, label: 'RESTART', sub: 'No Rez from level 1',
+      info: 'Best No Rez level: ' + best.norez, act: () => startMode('norez') },
+    { ...pos(1, tall ? 220 : 236), color: CYAN, label: 'PLAY NORMAL', sub: 'Retry level ' + level + ' in Normal',
+      info: 'Dying retries the level', act: () => { mode = 'normal'; bankedScore = 0; startLevel(level); } },
+  ];
   return null;
 }
+// Small MENU button on the Normal death screen (touch devices have no Esc key).
+const menuBtn = () => ({ x: ui.UW / 2 - 90, y: ui.tall ? 300 : 344, w: 180, h: 60 });
+const showMenuBtn = () => state === 'dead' && mode === 'normal';
+// Runner colour picker on the title screen, shown once a colour is unlocked.
+const unlockedColours = () => COSMETICS.filter(c => c.available());
+const colourBtn = () => ({ x: ui.UW / 2 - 150, y: ui.tall ? 470 : 336, w: 300, h: 32 });
+function cycleColour() {
+  const list = unlockedColours();
+  if (list.length < 2) return;
+  const i = list.findIndex(c => c.id === saved.cosmetic);
+  saved.cosmetic = list[(i + 1) % list.length].id; persist();
+}
+// Corner icons (screen-anchored, at least ~40 CSS px).
+function iconBoxes() {
+  const s = Math.max(1, 0.95 / cssScale), size = 44 * s, pad = 10 * s;
+  const mute = { x: W - size - pad, y: VH - size - pad, w: size, h: size, s };
+  const fs = fsSupported ? { x: mute.x - size - pad, y: mute.y, w: size, h: size, s } : null;
+  return { mute, fs };
+}
+const inBox = (x, y, b) => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 function menuReady() { return state === 'title' || state === 'paused' || stateTime >= (state === 'complete' ? 0.6 : 0.5); }
 function activate(b) { if (b && menuReady()) { audio.unlock(); b.act(); } }
 function press() {
-  if (state === 'play') { audio.unlock(); p.buffer = 0.12; return; }
-  activate(buttons()?.[sel] || buttons()?.[0]);
-}
-function appendText(parent, tag, text, className) {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  if (className) el.className = className;
-  parent.append(el); return el;
-}
-const SVG_NS = 'http://www.w3.org/2000/svg';
-// Small line-art icons for the mode cards. Built from fixed shapes, no user data.
-function modeIcon(kind) {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 64 40'); svg.setAttribute('class', 'icon'); svg.setAttribute('aria-hidden', 'true');
-  const add = (tag, attrs) => { const el = document.createElementNS(SVG_NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); svg.append(el); };
-  const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
-  add('line', { x1: 2, y1: 36, x2: 62, y2: 36, ...stroke, 'stroke-width': 2 });
-  if (kind === 'normal') {
-    add('rect', { x: 10, y: 18, width: 16, height: 16, ...stroke });
-    add('path', { d: 'M38 30 a10 10 0 1 0 2 -12', ...stroke });
-    add('path', { d: 'M38 12 l2 6 l-6 1', ...stroke });
-  } else {
-    add('rect', { x: 10, y: 18, width: 16, height: 16, ...stroke });
-    for (const [x, y] of [[34, 20], [40, 14], [46, 24], [52, 12], [44, 32], [56, 28]]) add('rect', { x, y, width: 4, height: 4, fill: 'currentColor' });
-  }
-  return svg;
-}
-
-function renderTitle(bs) {
-  overlay.classList.add('title');
-  const screen = appendText(panel, 'div', '', 'title-screen');
-  const logo = appendText(screen, 'h1', 'Neon', 'logo'); appendText(logo, 'span', 'Runner');
-  logo.setAttribute('aria-label', 'Neon Runner'); logo.tabIndex = -1;
-  appendText(screen, 'div', '', 'logo-line');
-  appendText(screen, 'p', 'Jump the grid. Don\u2019t get derezzed.', 'tagline');
-  const list = appendText(screen, 'div', '', 'menu-actions modes');
-  const cards = [
-    { kind: 'normal', key: '1', rule: 'Retry each level you fail', best: best.normal },
-    { kind: 'norez', key: '2', rule: 'One life. Fall and the run is over.', best: best.norez },
-  ];
-  bs.forEach((b, i) => {
-    let button;
-    if (i < 2) {
-      const c = cards[i];
-      button = appendText(list, 'button', '', 'mode-card ' + c.kind);
-      button.style.color = c.kind === 'normal' ? CYAN : RED;   // icon colour
-      appendText(button, 'span', 'Press ' + c.key, 'key').setAttribute('aria-hidden', 'true');
-      button.append(modeIcon(c.kind));
-      appendText(button, 'span', b.label, 'name');
-      appendText(button, 'span', c.rule, 'rule');
-      appendText(button, 'span', c.best ? 'Best level ' + c.best : 'No record yet', 'best');
-    } else {
-      button = appendText(list, 'button', '', 'continue');
-      appendText(button, 'span', b.label); appendText(button, 'small', b.sub);
-      button.style.gridColumn = '1 / -1'; button.style.order = '-1';
-    }
-    button.type = 'button';
-    button.addEventListener('click', () => { sel = i; activate(b); });
-  });
-  const hint = appendText(screen, 'p', '', 'hint');
-  const keys = appendText(hint, 'span', '', 'keys');
-  keys.append('Jump with '); appendText(keys, 'kbd', 'Space'); keys.append(' or click \u00b7 ');
-  appendText(keys, 'kbd', 'P'); keys.append(' pause \u00b7 '); appendText(keys, 'kbd', 'Esc'); keys.append(' menu');
-  appendText(hint, 'span', 'Tap anywhere on the game to jump', 'touch');
-
-  const records = appendText(screen, 'details', '', 'records');
-  appendText(records, 'summary', 'Records \u00b7 achievements \u00b7 runner colour');
-  const detail = appendText(records, 'div', '', 'details');
-  appendText(detail, 'p', 'Normal: best level ' + best.normal + ', best score ' + saved.records.normal.bestScore);
-  appendText(detail, 'p', 'No Rez: best level ' + best.norez + ', best score ' + saved.records.norez.bestScore);
-  appendText(detail, 'p', 'Achievements ' + ACHIEVEMENTS.filter(x => x.unlocked()).length + '/' + ACHIEVEMENTS.length + ': ' +
-    ACHIEVEMENTS.map(x => x.name + (x.unlocked() ? ' (done)' : '')).join(', '));
-  appendText(detail, 'p', saved.stats.clears + ' level clears, ' + saved.stats.attempts + ' attempts. Scoring: 10 points per hazard, 100 per level.');
-  const label = appendText(detail, 'label', 'Runner colour');
-  const select = document.createElement('select'); select.setAttribute('aria-label', 'Runner colour');
-  for (const c of COSMETICS) {
-    const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.label;
-    opt.disabled = !c.available(); select.append(opt);
-  }
-  select.value = COSMETICS.some(c => c.id === saved.cosmetic && c.available()) ? saved.cosmetic : 'cyan';
-  select.addEventListener('change', () => {
-    if (COSMETICS.some(c => c.id === select.value && c.available())) { saved.cosmetic = select.value; persist(); }
-  });
-  label.append(select);
-  logo.focus?.({preventScroll:true});
-}
-
-function renderMenu() {
-  panel.replaceChildren();
-  overlay.classList.remove('title');
+  audio.unlock();
+  if (state === 'play') { p.buffer = 0.12; return; }
   const bs = buttons();
-  overlay.hidden = !bs; if (!bs) return;
-  sel = Math.min(sel, bs.length - 1);
-  panel.style.width = state === 'title' ? 'min(100%, 760px)' : '';
-  if (state === 'title') { renderTitle(bs); return; }
-  const heading = appendText(panel, 'h2',
-    state === 'dead' ? 'Derezzed' : state === 'complete' ? 'Level ' + level + ' complete' : 'Paused');
-  heading.tabIndex = -1;
-  if (state === 'paused') {
-    appendText(panel, 'p', pauseReason + '. Your run is frozen until you resume.');
-  } else {
-    appendText(panel, 'p', state === 'dead' ? deathReason + ' \u00b7 Reached level ' + level : 'Level cleared \u00b7 Next: ' + levelDuration(level + 1) + ' seconds',
-      'summary');
-    appendText(panel, 'p', score() + ' points \u00b7 ' + levelHazards + ' hazards cleared \u00b7 Attempt ' + attempt);
-  }
-  const list = appendText(panel, 'div', '', 'menu-actions');
-  bs.forEach((b, i) => {
-    const button = appendText(list, 'button', '', b.style); button.type = 'button';
-    appendText(button, 'span', b.label); appendText(button, 'small', b.sub);
-    button.addEventListener('click', () => { sel = i; activate(b); });
-    button.disabled = !menuReady();
-  });
-  heading.focus?.({preventScroll:true});
+  if (bs) { activate(bs[sel] || bs[0]); return; }
+  if (!menuReady()) return;
+  if (state === 'complete') startLevel(level + 1);
+  else if (state === 'dead') startLevel(level, true);
+  else if (state === 'paused') resume();
 }
-function setText(el, value) { if (el.textContent !== value) el.textContent = value; }
-function setHidden(el, value) { if (el.hidden !== value) el.hidden = value; }
-let menuWasReady = false, lastMuted, lastReduced;
-function syncUI(render = false) {
-  const playing = state === 'play', paused = state === 'paused';
-  if (render) { renderMenu(); menuWasReady = menuReady(); }
-  if (menuReady() !== menuWasReady) {
-    menuWasReady = menuReady();
-    panel.querySelectorAll('.menu-actions button').forEach(b => { b.disabled = !menuWasReady; });
-  }
-  setHidden(overlay, playing);
-  setHidden(hud, state === 'title'); setHidden(jumpBtn, !playing);
-  if (render) {
-    playArea.classList.toggle('playing', playing);
-    if (playing) jumpBtn.focus?.({preventScroll:true});
-    setText(announce, playing ? 'Level ' + level + ', attempt ' + attempt :
-      state === 'complete' ? 'Level ' + level + ' complete. ' + bankedScore + ' points.' :
-      state === 'dead' ? 'Derezzed. ' + deathReason : paused ? 'Paused. ' + pauseReason : 'Mode menu');
-  }
-  pauseBtn.disabled = !(playing || paused); setText(pauseBtn, paused ? 'Resume' : 'Pause');
-  restartBtn.disabled = state === 'title'; homeBtn.disabled = state === 'title';
-  setHidden(pauseBtn, state === 'title'); setHidden(restartBtn, state === 'title'); setHidden(homeBtn, state === 'title');
-  setHidden(document.querySelector('.brand'), state === 'title');
-  setText(soundBtn, audio.muted ? 'Sound off' : 'Sound on');
-  setText(effectsBtn, reduced ? 'Effects low' : 'Effects full');
-  if (render || lastMuted !== audio.muted) { soundBtn.setAttribute('aria-pressed', String(!audio.muted)); lastMuted = audio.muted; }
-  if (render || lastReduced !== reduced) { effectsBtn.setAttribute('aria-pressed', String(reduced)); lastReduced = reduced; }
-  if (!hud.hidden) {
-    setText(hudLevel, 'Level ' + level); setText(hudMode, mode === 'normal' ? 'Normal' : 'No Rez');
-    setText(hudTime, Math.max(0, duration - levelTime).toFixed(1) + 's');
-    setText(hudScore, score() + ' pts'); setText(hudAttempt, 'Attempt ' + attempt);
-    setText(hudSpeed, Math.round(speed / BASE_SPEED * 100) + '% speed');
-    progressBar.value = Math.min(1, levelTime / duration);
-  }
-  setHidden(intro, !playing || stateTime >= 1.8);
-  if (!intro.hidden) setText(intro, 'LEVEL ' + level +
-    (level === SPIKES_FROM ? ' · New: spikes' : level === MOVERS_FROM ? ' · New: moving blocks' : ''));
-  if (render) resize();
-}
-function updateSound() { audio.unlock(); audio.toggleMute(); syncUI(); }
-soundBtn.addEventListener('click', updateSound);
-effectsBtn.addEventListener('click', () => {
-  reduced = !reduced; writeStorage('neonRunnerReduced', reduced ? '1' : '0');
-  if (reduced) { particles = []; shake = 0; }
-  syncUI();
-});
-pauseBtn.addEventListener('click', () => state === 'paused' ? resume() : pause());
-restartBtn.addEventListener('click', () => { audio.unlock(); newRun(); });
-homeBtn.addEventListener('click', toTitle);
-fullscreenBtn.hidden = !document.fullscreenEnabled || typeof $('app').requestFullscreen !== 'function';
-fullscreenBtn.addEventListener('click', async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await $('app').requestFullscreen();
-  } catch (_) { status.textContent = 'Fullscreen is unavailable in this browser. Rotate to landscape for a wider display.'; }
-});
-document.addEventListener('fullscreenchange', () => {
-  fullscreenBtn.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; resize();
-});
-function inputJump(e) {
-  if (state !== 'play' || e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  e.preventDefault(); press();
-}
-playArea.addEventListener('pointerdown', inputJump);
-jumpBtn.addEventListener('pointerdown', inputJump);
-jumpBtn.addEventListener('click', e => { if (e.detail === 0 && state === 'play') press(); }); // keyboard / assistive activation
 addEventListener('keydown', e => {
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
-  const interactive = e.target?.closest?.('button, select, input, textarea, a');
-  if (interactive?.tagName === 'SELECT') return;
-  if (e.code === 'Escape' && state !== 'title') { e.preventDefault(); toTitle(); return; }
-  if (e.code === 'KeyP') { if (state === 'paused') resume(); else pause(); return; }
-  if (e.code === 'KeyM') { updateSound(); return; }
-  if (e.code === 'KeyR' && state !== 'title') { audio.unlock(); newRun(); return; }
   const bs = buttons();
-  if (bs && (e.code === 'Digit1' || e.code === 'Digit2')) { sel = e.code === 'Digit1' ? 0 : 1; activate(bs[sel]); return; }
-  if (bs && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD')) {
-    e.preventDefault(); sel = (sel + (e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : 1) + bs.length) % bs.length;
-    panel.querySelectorAll('.menu-actions button')[sel]?.focus(); return;
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || (bs && e.code === 'Enter')) { e.preventDefault(); press(); }
+  else if (bs && (e.code === 'ArrowLeft' || e.code === 'KeyA' || (ui.tall && e.code === 'ArrowUp'))) sel = 0;
+  else if (bs && (e.code === 'ArrowRight' || e.code === 'KeyD' || (ui.tall && e.code === 'ArrowDown'))) sel = 1;
+  else if (bs && (e.code === 'Digit1' || e.code === 'Digit2')) { sel = e.code === 'Digit1' ? 0 : 1; activate(bs[sel]); }
+  else if (e.code === 'KeyR' && state !== 'title') { audio.unlock(); newRun(); }
+  else if (e.code === 'Escape' && state !== 'title') toTitle();
+  else if (e.code === 'KeyP') { if (state === 'paused') resume(); else pause(); }
+  else if (e.code === 'KeyM') { audio.unlock(); audio.toggleMute(); }
+  else if (e.code === 'KeyF') toggleFullscreen();
+  else if (e.code === 'KeyC' && state === 'title') cycleColour();
+});
+canvas.addEventListener('pointerdown', e => {
+  if (e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const lx = (e.clientX - rect.left) / rect.width * W, ly = (e.clientY - rect.top) / rect.height * VH;
+  const ic = iconBoxes();
+  if (inBox(lx, ly, ic.mute)) { audio.unlock(); audio.toggleMute(); return; }
+  if (inBox(lx, ly, ic.fs)) { toggleFullscreen(); return; }
+  const ux = lx / ui.z, uy = (ly - uiTop()) / ui.z;    // UI coordinates
+  const bs = buttons();
+  if (bs) {                          // on menu screens only the buttons respond
+    const i = bs.findIndex(b => inBox(ux, uy, b));
+    if (i >= 0) { sel = i; activate(bs[i]); }
+    else if (state === 'title' && inBox(ux, uy, colourBtn())) cycleColour();
+    return;
   }
-  if ((e.code === 'Space' || e.code === 'Enter') && interactive && !(interactive === jumpBtn && e.code === 'Space')) return; // native buttons activate once
-  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || (bs && e.code === 'Enter')) {
-    e.preventDefault(); press();
-  }
+  if (showMenuBtn() && inBox(ux, uy, menuBtn())) { if (menuReady()) toTitle(); return; }
+  press();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause('Game hidden'); });
 addEventListener('blur', () => pause('Window lost focus'));
@@ -966,7 +723,7 @@ function die(reason = 'Collision') {
   state = 'dead'; stateTime = 0; shake = reduced ? 0 : 0.4; deathReason = reason; sel = 0;
   audio.stopMusic(0.15); audio.derez();
   burst(PX, p.feet - PH / 2, playerColor(), 70); burst(PX, p.feet - PH / 2, '#ffffff', 20);
-  saveReached(); persist(); syncUI(true);
+  saveReached(); persist();
 }
 function update(dt) {
   if (state === 'paused') return;
@@ -1034,8 +791,9 @@ function glow(color, blur) { ctx.shadowColor = color; ctx.shadowBlur = reduced ?
 function noGlow() { ctx.shadowBlur = 0; }
 
 function drawBackground() {
+  const top = -OY, bottom = VH - OY;               // visible world range (see resize)
   ctx.fillStyle = '#02040a';
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, top, W, VH);
   // horizon glow
   const g = ctx.createLinearGradient(0, 120, 0, GROUND);
   g.addColorStop(0, 'rgba(0,240,255,0)');
@@ -1048,17 +806,16 @@ function drawBackground() {
   ctx.strokeStyle = 'rgba(0,240,255,0.10)';
   const sp = 80, off = -((scroll * 0.35) % sp);
   ctx.beginPath();
-  for (let x = off; x < W; x += sp) { ctx.moveTo(x, 0); ctx.lineTo(x, GROUND); }
-  for (let y = GROUND; y > 0; y -= (GROUND - y) * 0.5 + 40) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  for (let x = off; x < W; x += sp) { ctx.moveTo(x, top); ctx.lineTo(x, GROUND); }
+  for (let y = GROUND; y > top; y -= (GROUND - y) * 0.5 + 40) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
   ctx.stroke();
 
   // floor grid below the surface
   ctx.strokeStyle = 'rgba(0,240,255,0.22)';
   const fo = -((scroll) % 60);
   ctx.beginPath();
-  for (let x = fo; x < W + 60; x += 60) { ctx.moveTo(x, GROUND); ctx.lineTo(x - (x - W / 2) * 0.5, H); }
-  const rows = [GROUND + 14, GROUND + 38, GROUND + 74];
-  for (const y of rows) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  for (let x = fo; x < W + 60; x += 60) { ctx.moveTo(x, GROUND); ctx.lineTo(x - (x - W / 2) * Math.min(0.8, 0.5 * (bottom - GROUND) / (H - GROUND)), bottom); }
+  for (let d = 14; GROUND + d < bottom; d = d * 1.6 + 16) { ctx.moveTo(0, GROUND + d); ctx.lineTo(W, GROUND + d); }
   ctx.stroke();
 }
 
@@ -1067,7 +824,7 @@ function drawFloor() {
   const gaps = obstacles.filter(o => o.type === 'gap').sort((a, b) => a.x - b.x);
   // darken pits
   ctx.fillStyle = '#02040a';
-  for (const o of gaps) ctx.fillRect(o.x, GROUND + 1, o.w, H - GROUND);
+  for (const o of gaps) ctx.fillRect(o.x, GROUND + 1, o.w, VH - OY - GROUND);
   glow(CYAN, 14);
   ctx.strokeStyle = CYAN; ctx.lineWidth = 3;
   ctx.beginPath();
@@ -1163,11 +920,167 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
+function text(str, x, y, size, color, align = 'center', blur = 12) {
+  ctx.font = `700 ${size}px "Courier New", monospace`;
+  ctx.textAlign = align;
+  glow(color, blur);
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+  noGlow();
+}
+const blink = () => Math.floor(performance.now() / 500) % 2;
+
+function drawHUD() {
+  const UW = ui.UW;
+  text('LEVEL ' + level, 24, 38, 22, CYAN, 'left');
+  const remain = Math.max(0, duration - levelTime);
+  text(remain.toFixed(1) + 's', UW - 24, 38, 22, CYAN, 'right');
+  const bx = 24, by = 52, bw = UW - 48, bh = 6, f = Math.min(1, levelTime / duration);
+  ctx.strokeStyle = 'rgba(0,240,255,0.4)'; ctx.lineWidth = 1;
+  ctx.strokeRect(bx, by, bw, bh);
+  glow(CYAN, 10); ctx.fillStyle = CYAN;
+  ctx.fillRect(bx, by, bw * f, bh);
+  noGlow();
+  text('SPEED ' + Math.round(speed / BASE_SPEED * 100) + '%   BEST LVL ' + best[mode], UW / 2, 38, 14, 'rgba(0,240,255,0.7)', 'center', 0);
+  text(mode === 'norez' ? 'NO REZ' : 'NORMAL', 24, 80, 14, mode === 'norez' ? RED : 'rgba(0,240,255,0.7)', 'left', mode === 'norez' ? 8 : 0);
+}
+
+function drawButtons(bs) {
+  const ready = menuReady();
+  bs.forEach((b, i) => {
+    const on = i === sel;
+    ctx.globalAlpha = ready ? 1 : 0.4;
+    glow(b.color, on ? 22 : 0);
+    ctx.fillStyle = on ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.5)';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = b.color; ctx.lineWidth = on ? 3 : 1.5;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    noGlow();
+    text(b.label, b.x + b.w / 2, b.y + 44, 30, b.color, 'center', on ? 14 : 0);
+    text(b.sub, b.x + b.w / 2, b.y + 74, 15, '#fff', 'center', 0);
+    text(b.info, b.x + b.w / 2, b.y + 97, 13, 'rgba(255,255,255,0.55)', 'center', 0);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function drawColourPicker() {
+  const list = unlockedColours(), b = colourBtn(), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  if (list.length < 2) {
+    text('Clear level 1 to unlock runner colours', cx, cy + 5, 13, 'rgba(255,255,255,0.45)', 'center', 0);
+    return;
+  }
+  const c = COSMETICS.find(x => x.id === saved.cosmetic && x.available()) || COSMETICS[0];
+  ctx.strokeStyle = 'rgba(0,240,255,0.45)'; ctx.lineWidth = 1;
+  ctx.strokeRect(b.x, b.y, b.w, b.h);
+  glow(c.color, 12); ctx.strokeStyle = c.color; ctx.lineWidth = 2.5;
+  ctx.strokeRect(b.x + 12, cy - 8, 16, 16); noGlow();
+  text('RUNNER: ' + c.label.split(' ')[0].toUpperCase(), cx + 6, cy + 5, 15, c.color, 'center', 6);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';              // "next" arrow
+  ctx.beginPath(); ctx.moveTo(b.x + b.w - 22, cy - 7); ctx.lineTo(b.x + b.w - 12, cy); ctx.lineTo(b.x + b.w - 22, cy + 7); ctx.fill();
+}
+
+function drawIcons() {
+  const { mute, fs } = iconBoxes();
+  const col = on => on ? 'rgba(0,240,255,0.85)' : 'rgba(0,240,255,0.35)';
+  ctx.save(); ctx.translate(mute.x, mute.y); ctx.scale(mute.s, mute.s);
+  const c = col(!audio.muted), cx = 14, cy = 22;
+  ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2;
+  ctx.beginPath();                                 // speaker
+  ctx.moveTo(cx - 8, cy - 4); ctx.lineTo(cx - 3, cy - 4); ctx.lineTo(cx + 3, cy - 10);
+  ctx.lineTo(cx + 3, cy + 10); ctx.lineTo(cx - 3, cy + 4); ctx.lineTo(cx - 8, cy + 4);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  if (audio.muted) {
+    ctx.moveTo(cx + 9, cy - 6); ctx.lineTo(cx + 21, cy + 6);
+    ctx.moveTo(cx + 21, cy - 6); ctx.lineTo(cx + 9, cy + 6);
+  } else {
+    ctx.arc(cx + 4, cy, 8, -0.8, 0.8);
+    ctx.moveTo(cx + 4 + 14 * Math.cos(-0.8), cy + 14 * Math.sin(-0.8));
+    ctx.arc(cx + 4, cy, 14, -0.8, 0.8);
+  }
+  ctx.stroke(); ctx.restore();
+  if (!fs) return;
+  ctx.save(); ctx.translate(fs.x, fs.y); ctx.scale(fs.s, fs.s);
+  ctx.strokeStyle = col(true); ctx.lineWidth = 2.5; ctx.beginPath();
+  const a = 10, b = 34, k = 8, inward = isFullscreen();   // four corner brackets; inward = exit
+  for (const [x, y, dx, dy] of [[a, a, 1, 1], [b, a, -1, 1], [a, b, 1, -1], [b, b, -1, -1]]) {
+    const sx = inward ? x + dx * k : x, sy = inward ? y + dy * k : y;
+    ctx.moveTo(sx + (inward ? -dx * k : dx * k), sy); ctx.lineTo(sx, sy); ctx.lineTo(sx, sy + (inward ? -dy * k : dy * k));
+  }
+  ctx.stroke(); ctx.restore();
+}
+
+function drawOverlay() {
+  const UW = ui.UW, cx = UW / 2, tall = ui.tall;
+  ctx.save(); ctx.translate(0, uiTop()); ctx.scale(ui.z, ui.z);
+  if (state === 'title') {
+    text('NEON RUNNER', cx, tall ? 100 : 120, tall ? 52 : 64, CYAN, 'center', 24);
+    text('TAP / CLICK / SPACE to jump', cx, tall ? 140 : 168, tall ? 18 : 20, '#fff', 'center', 0);
+    if (blink()) text('CHOOSE A MODE', cx, tall ? 172 : 200, 18, ORANGE, 'center', 10);
+    drawButtons(buttons());
+    drawColourPicker();
+    const hy = tall ? 536 : 392;
+    text(tall ? 'Clear barriers, cross pits,' : 'Clear barriers, cross pits, land on purple platforms. Each level is 1s longer and a bit faster.',
+      cx, hy, 14, 'rgba(255,255,255,0.7)', 'center', 0);
+    if (tall) text('land on purple platforms.', cx, hy + 20, 14, 'rgba(255,255,255,0.7)', 'center', 0);
+    text(tall ? 'Each level is 1s longer and faster.' : 'Keys: arrows then Space, or 1 / 2.  P pause.  F fullscreen.  M sound.  C colour.',
+      cx, hy + (tall ? 40 : 22), 13, 'rgba(255,255,255,0.5)', 'center', 0);
+    if (saveFailed) text('Storage unavailable: progress is kept for this session only.', cx, hy + (tall ? 62 : 44), 12, ORANGE, 'center', 0);
+    ctx.restore(); return;
+  }
+  ctx.restore();
+  // HUD sits at the top of the world band (or the screen top when cropped).
+  if (!tall || state === 'play') { ctx.save(); ctx.translate(0, Math.max(0, OY) + (tall ? 20 : 0)); ctx.scale(ui.z, ui.z); drawHUD(); ctx.restore(); }
+  ctx.save(); ctx.translate(0, uiTop()); ctx.scale(ui.z, ui.z);
+  const y0 = tall ? 150 : 190;
+  if (state === 'play' && stateTime < 1.8) {
+    ctx.globalAlpha = Math.min(1, (1.8 - stateTime) * 2);
+    text('LEVEL ' + level, cx, y0 - 20, 54, CYAN, 'center', 22);
+    text(duration + ' SECONDS', cx, y0 + 15, 20, '#fff', 'center', 0);
+    if (level === SPIKES_FROM) text('NEW: SPIKES', cx, y0 + 50, 22, RED, 'center', 12);
+    if (level === MOVERS_FROM) text('NEW: MOVING BLOCKS', cx, y0 + 50, 22, ORANGE, 'center', 12);
+    ctx.globalAlpha = 1;
+  }
+  if (state === 'complete') {
+    text('LEVEL ' + level + ' COMPLETE', cx, y0, tall ? 40 : 48, CYAN, 'center', 22);
+    text('Next: ' + levelDuration(level + 1) + 's at ' + Math.round(levelSpeed(level + 1) / BASE_SPEED * 100) + '% speed', cx, y0 + 38, 18, '#fff', 'center', 0);
+    if (newColour) text('NEW RUNNER COLOUR: ' + newColour.toUpperCase() + ' (title screen)', cx, y0 + 68, 15, PURPLE, 'center', 8);
+    if (stateTime > 0.6 && blink()) text('TAP TO CONTINUE', cx, y0 + 100, 24, ORANGE);
+  }
+  if (state === 'paused') {
+    text('PAUSED', cx, y0, 52, CYAN, 'center', 22);
+    if (pauseReason !== 'Paused') text(pauseReason, cx, y0 + 38, 18, '#fff', 'center', 0);
+    if (blink()) text('TAP OR PRESS P TO RESUME', cx, y0 + 100, 22, ORANGE);
+  }
+  if (state === 'dead' && mode === 'norez') {
+    text('DEREZZED', cx, y0 - 30, 56, RED, 'center', 22);
+    text('No Rez run over at level ' + level, cx, y0 + 10, 20, '#fff', 'center', 0);
+    drawButtons(buttons());
+  } else if (state === 'dead') {
+    text('DEREZZED', cx, y0, 56, RED, 'center', 22);
+    text('Reached level ' + level, cx, y0 + 38, 20, '#fff', 'center', 0);
+    if (stateTime > 0.5 && blink()) text('TAP TO RETRY LEVEL ' + level, cx, y0 + 100, 24, ORANGE);
+    text(tall ? 'R restarts from level 1' : 'press R to restart from level 1, Esc for the mode menu', cx, y0 + 132, 14, 'rgba(255,255,255,0.6)', 'center', 0);
+    const mb = menuBtn();
+    ctx.globalAlpha = stateTime > 0.5 ? 1 : 0.4;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(mb.x, mb.y, mb.w, mb.h);
+    ctx.strokeStyle = CYAN; ctx.lineWidth = 1.5; ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
+    text('MENU', mb.x + mb.w / 2, mb.y + 37, 20, CYAN, 'center', 8);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
 function draw() {
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / VH, 0, 0);
+  ctx.fillStyle = '#02040a'; ctx.fillRect(0, 0, W, VH);
   ctx.save();
+  ctx.translate(0, OY);                            // world band
   if (!reduced && shake > 0) ctx.translate((Math.random() - 0.5) * shake * 30, (Math.random() - 0.5) * shake * 30);
   drawBackground(); drawFloor(); drawObstacles(); drawPlayer(); drawParticles();
   ctx.restore();
+  drawOverlay();
+  drawIcons();
 }
 
 // Fixed 60 Hz simulation: device refresh rate affects rendering, not jump
@@ -1183,15 +1096,21 @@ function frame(now) {
       update(STEP);
     }
   } else accumulator = 0;
-  draw(); syncUI();
+  draw();
   requestAnimationFrame(frame);
 }
-syncUI(true); resize();
 requestAnimationFrame(frame);
 
 // Read-only-facing test hook retained for headless verification (tests use
 // the normal inputs plus this snapshot and a local-only instrumented copy).
-window.__game = { buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; },
+function uiRect(name) {               // CSS-pixel rect of a canvas control (tests)
+  const r = canvas.getBoundingClientRect(), sx = r.width / W, sy = r.height / VH, ic = iconBoxes();
+  const toCss = (b, z = 1, top = 0) => b && { x: r.left + b.x * z * sx, y: r.top + (top + b.y * z) * sy, w: b.w * z * sx, h: b.h * z * sy };
+  if (name === 'mute' || name === 'fullscreen') return toCss(name === 'mute' ? ic.mute : ic.fs);
+  const b = name === 'menu' ? (showMenuBtn() ? menuBtn() : null) : name === 'colour' ? colourBtn() : (buttons() || [])[name];
+  return toCss(b, ui.z, uiTop());
+}
+window.__game = { uiRect, get layout() { return { VH, OY, ui, cssScale }; }, get newColour() { return newColour; }, buttons, get mode() { return mode; }, get level() { return level; }, get sel() { return sel; },
   best, p, moverBottom, songFor: audio.songFor, get state() { return state; },
   get obstacles() { return obstacles; }, get levelTime() { return levelTime; },
   get score() { return score(); }, get attempt() { return attempt; }, get reduced() { return reduced; },

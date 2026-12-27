@@ -186,3 +186,10 @@ test('original difficulty and spawn geometry remain intact across 500 levels / 6
   }
   assert.deepEqual([...seen].sort(),['bar','gap','mover','plat','spike']);
 });
+test('clearing a level announces newly unlocked runner colours once', () => {
+  const h = create(); emptyRun(h); complete(h);
+  assert.equal(h.g.newColour, 'Violet');
+  step(h, 40); h.t.press(); h.t.spawnIn = 1e15; complete(h);
+  assert.equal(h.g.newColour, '', 'no repeat announcement for an already unlocked colour');
+  const cyanOnly = create(); assert.equal(cyanOnly.t.COSMETICS.filter(c => c.available()).length, 1);
+});
