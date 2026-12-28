@@ -12,3 +12,7 @@ Single-file neon side scroller. Play it at https://fleiggy01-ctrl.github.io/Neon
 - See [DEVELOPMENT.md](DEVELOPMENT.md) for the latest implementation, limitations and test commands, [DESIGN.md](DESIGN.md) for the design, and [PLAYTEST.md](PLAYTEST.md) for running a playtest.
 
 Run dependency-free QA: `node --test physics.test.cjs` (from repository root).
+
+## License
+
+Copyright (c) 2026 fleiggy01-ctrl. All rights reserved. See [LICENSE](LICENSE).
